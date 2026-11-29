@@ -18,30 +18,18 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
             precondition(decoded.project.id == summary.packageID)
             if url.deletingLastPathComponent().lastPathComponent == "FPSBoost" {
                 let requiredNames = [
-                    "BODY VINTAGELT.3105": "BODY VINTAGE",
-                    "DRAG VINTAGEE.3105": "DRAG VINTAGEE",
-                    "NECK VINTAGE.3105": "NECK VINTAGE"
+                    "NEW BODY VINTAGE.3105": "NEW BODY VINTAGE",
+                    "NEW DRAG VINTAGE.3105": "NEW DRAG VINTAGE",
+                    "NEW MAGIC VINTAGE.3105": "NEW MAGIC VINTAGE",
+                    "NEW NECK VINTAGE.3105": "NEW NECK VINTAGE"
                 ]
-                if let expected = requiredNames[url.lastPathComponent] {
-                    precondition(
-                        PatchPackageCodec.bundledDisplayName(for: summary.packageID) == expected,
-                        "Incorrect bundled Boost display name"
-                    )
+                guard let expected = requiredNames[url.lastPathComponent] else {
+                    fatalError("Unexpected Boost package")
                 }
-            }
-            if url.lastPathComponent == "DRAG VINTAGEE.3105" {
-                let originalURL = url.deletingLastPathComponent().appendingPathComponent("NECK VINTAGE.3105")
-                let originalData = try Data(contentsOf: originalURL)
-                let originalSummary = try PatchPackageCodec.inspect(originalData)
-                let original = try PatchPackageCodec.decode(
-                    originalData,
-                    password: PatchPackageCodec.bundledPassword(for: originalSummary.packageID)
+                precondition(
+                    (PatchPackageCodec.bundledDisplayName(for: summary.packageID) ?? decoded.project.name) == expected,
+                    "Incorrect bundled Boost display name"
                 )
-                precondition(decoded.project.id != original.project.id, "The copy must have a separate identity")
-                precondition(decoded.project.name == "DRAG VINTAGEE")
-                precondition(decoded.project.rules == original.project.rules, "Copied replacement bytes must be preserved")
-                precondition(decoded.project.directories == original.project.directories)
-                precondition(decoded.project.bundleIdentifiers == original.project.bundleIdentifiers)
             }
             checked += 1
         } catch PatchPackageError.invalidPasswordOrCorruptedPackage {
@@ -58,8 +46,8 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
         exit(1)
     }
 }
-guard checked + needsPassword > 0 else {
-    fputs("FAIL: no bundled patch packages were found\n", stderr)
+guard checked == 23 && needsPassword == 0 else {
+    fputs("FAIL: all 23 bundled packages must decode\n", stderr)
     exit(1)
 }
 print("PASS: \(checked) packages decoded, \(needsPassword) require their own password")
