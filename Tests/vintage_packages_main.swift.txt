@@ -18,10 +18,11 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
             precondition(decoded.project.id == summary.packageID)
             if url.deletingLastPathComponent().lastPathComponent == "FPSBoost" {
                 let requiredNames = [
-                    "NEW BODY VINTAGE.3105": "NEW BODY VINTAGE",
-                    "NEW DRAG VINTAGE.3105": "NEW DRAG VINTAGE",
-                    "NEW MAGIC VINTAGE.3105": "NEW MAGIC VINTAGE",
-                    "NEW NECK VINTAGE.3105": "NEW NECK VINTAGE"
+                    "AIM HEAD VINTAGE.3105": "AIM HEAD VINTAGE",
+                    "AIMBOT VINTAGE.3105": "AIMBOT VINTAGE",
+                    "AIMDRAG ANTENA.3105": "AIMDRAG ANTENA",
+                    "AIMDRAG VINTAGE.3105": "AIMDRAG VINTAGE",
+                    "RESET GUEST.3105": "RESET GUEST"
                 ]
                 guard let expected = requiredNames[url.lastPathComponent] else {
                     fatalError("Unexpected Boost package")
@@ -46,8 +47,8 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
         exit(1)
     }
 }
-guard checked == 23 && needsPassword == 0 else {
-    fputs("FAIL: all 23 bundled packages must decode\n", stderr)
+guard checked == 24 && needsPassword == 0 else {
+    fputs("FAIL: all 24 bundled packages must decode\n", stderr)
     exit(1)
 }
 print("PASS: \(checked) packages decoded, \(needsPassword) require their own password")
