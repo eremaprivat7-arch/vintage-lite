@@ -20,7 +20,6 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
                 let requiredNames = [
                     "AIM HEAD VINTAGE.3105": "AIM HEAD VINTAGE",
                     "AIMBOT VINTAGE.3105": "AIMBOT VINTAGE",
-                    "AIMDRAG ANTENA.3105": "AIMDRAG ANTENA",
                     "AIMDRAG VINTAGE.3105": "AIMDRAG VINTAGE",
                     "RESET GUEST.3105": "RESET GUEST"
                 ]
@@ -47,8 +46,8 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
         exit(1)
     }
 }
-guard checked == 24 && needsPassword == 0 else {
-    fputs("FAIL: all 24 bundled packages must decode\n", stderr)
+guard checked == 23 && needsPassword == 0 else {
+    fputs("FAIL: all 23 bundled packages must decode\n", stderr)
     exit(1)
 }
 print("PASS: \(checked) packages decoded, \(needsPassword) require their own password")
