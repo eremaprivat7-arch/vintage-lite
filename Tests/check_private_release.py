@@ -15,14 +15,14 @@ assert info["CFBundleIdentifier"] == "com.apple.mobile.MobileHouseArrest"
 assert info["CFBundleDisplayName"] == "VintageLite"
 assert info["LicenseServerURL"] == "https://vintage-lite-license.vintage-lite-keys.workers.dev"
 assert info["RemotePatchCatalogEnabled"] is False
-assert info["CFBundleShortVersionString"] == "2.2.18"
-assert info["CFBundleVersion"] == "29"
+assert info["CFBundleShortVersionString"] == "2.2.19"
+assert info["CFBundleVersion"] == "30"
 assert info["UIFileSharingEnabled"] is False
 assert info["LSSupportsOpeningDocumentsInPlace"] is False
 assert 'path = "../ThreeOneOSFive/Patches"' in project
 assert "F37A0001 /* Patches in Resources */" in project
-assert "MARKETING_VERSION = 2.2.18;" in project
-assert "CURRENT_PROJECT_VERSION = 29;" in project
+assert "MARKETING_VERSION = 2.2.19;" in project
+assert "CURRENT_PROJECT_VERSION = 30;" in project
 assert project.count("INFOPLIST_KEY_CFBundleDisplayName = VintageLite;") == 2
 entitlements = plistlib.loads((APP / "ThreeOneOSSix.entitlements").read_bytes())
 assert entitlements["com.apple.security.application-groups"]
@@ -31,8 +31,8 @@ files = sorted(
     file for file in RESOURCES.rglob("*")
     if file.is_file() and file.suffix.lower() in (".3105", ".3106")
 )
-assert len(files) == 23, "Expected the uploaded 23-package catalog"
-assert Counter(file.parent.name for file in files) == {"FPSBoost": 4, "ModSkin": 19}
+assert len(files) == 26, "Expected the uploaded 26-package catalog"
+assert Counter(file.parent.name for file in files) == {"FPSBoost": 7, "ModSkin": 19}
 source_size = sum(file.stat().st_size for file in files)
 identities = set()
 source_hashes = {}
