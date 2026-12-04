@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AVFoundation
 
 private enum VintageTab: CaseIterable, Identifiable {
     case home
@@ -30,7 +31,11 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
-    @State private var selection: VintageTab = .patches
+    @State private var selection: VintageTab = .home
+    @AppStorage("vintage.snow.enabled") private var snowEnabled = true
+    @AppStorage("vintage.voice.enabled") private var voiceEnabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var welcomed = false
 
     var body: some View {
         Group {
@@ -49,6 +54,20 @@ struct ContentView: View {
             if requestID != nil { selection = .patches }
         }
         .patchStorePresentation(store)
+        .overlay {
+            if snowEnabled && !reduceMotion {
+                VintageSnowOverlay()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .ignoresSafeArea()
+            }
+        }
+        .onAppear {
+            if !welcomed {
+                welcomed = true
+                if voiceEnabled { VintageWelcomeVoice.shared.speak() }
+            }
+        }
     }
 
     private var compactLayout: some View {
@@ -126,12 +145,32 @@ private struct DashboardView: View {
     @EnvironmentObject private var appState: AppState
     @State private var showSettings = false
     @State private var showLogs = false
+    @AppStorage("vintage.snow.enabled") private var snowEnabled = true
+    @AppStorage("vintage.voice.enabled") private var voiceEnabled = true
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Image(systemName: "snowflake")
+                            .font(.system(size: 32, weight: .light))
+                        Text("VintageLite").font(.largeTitle.bold())
+                        Text("OFFICIAL APPLICATION")
+                            .font(.caption.weight(.semibold)).tracking(2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 18)
+                }
+                Section("Appearance & sound") {
+                    Toggle("Snow effect", isOn: $snowEnabled)
+                    Toggle("Welcome voice", isOn: $voiceEnabled)
+                }
                 deviceSection
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.black)
             .navigationTitle("VintageLite")
             .navigationBarTitleDisplayMode(.inline)
             .tint(AppTheme.accent)
@@ -197,5 +236,41 @@ private struct DashboardView: View {
         } footer: {
             Text(language.text("settings.supported_range_summary"))
         }
+    }
+}
+
+
+// Decorative overlay only; does not participate in file or license operations.
+private struct VintageSnowOverlay: View {
+    @Environment(\.scenePhase) private var scenePhase
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: scenePhase != .active)) { timeline in
+            Canvas { context, size in
+                guard size.width > 0, size.height > 0 else { return }
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                for i in 0..<36 {
+                    let seed = Double(i)
+                    let x = (seed * 73.7).truncatingRemainder(dividingBy: size.width)
+                    let y = (seed * 97.3 + t * (9 + Double(i % 5) * 4)).truncatingRemainder(dividingBy: size.height + 12) - 6
+                    let drift = sin(t * 0.55 + seed) * 9
+                    let radius = 0.65 + Double(i % 4) * 0.45
+                    let rect = CGRect(x: x + drift, y: y, width: radius * 2, height: radius * 2)
+                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.12 + Double(i % 4) * 0.09)))
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+private final class VintageWelcomeVoice {
+    static let shared = VintageWelcomeVoice()
+    private let synthesizer = AVSpeechSynthesizer()
+    func speak() {
+        guard !synthesizer.isSpeaking else { return }
+        let utterance = AVSpeechUtterance(string: "Welcome to Vintage Lite.")
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
+        synthesizer.speak(utterance)
     }
 }
