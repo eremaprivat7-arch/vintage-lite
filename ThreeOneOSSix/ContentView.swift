@@ -74,7 +74,11 @@ struct ContentView: View {
     private func tabContent(_ tab: VintageTab) -> some View {
         switch tab {
         case .home:
-            VintageHomeView()
+            if let item = store.items.first(where: VintageGuestPackage.matches), !item.isLocked {
+                PatchProjectDetailView(store: store, projectID: item.id, homePresentation: true)
+            } else {
+                VintageHomeView()
+            }
         case .patches:
             NavigationStack { PrivateContentView() }
         case .account:

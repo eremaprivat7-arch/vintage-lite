@@ -46,8 +46,17 @@ struct VintageBanner: View {
     }
 }
 
+enum VintageGuestPackage {
+    static let id = UUID(uuidString: "1F1E6842-F57A-48E0-88B8-BFD7E91D0F85")!
+    static func matches(_ item: PatchLibraryItem) -> Bool {
+        item.isBundled && item.id == id
+    }
+}
+
 struct VintageHomeView: View {
+    var resetGuestCard: AnyView? = nil
     @EnvironmentObject private var license: LicenseSession
+    @EnvironmentObject private var store: PatchProjectStore
     @State private var cleaning = false
     @State private var result: Int64?
     @State private var showOperation = false
@@ -86,16 +95,26 @@ struct VintageHomeView: View {
                                 .buttonStyle(VintageButton()).disabled(cleaning)
                         }
                     }
-                    VintageCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack { Label("RESET GUEST", systemImage: "arrow.clockwise").font(.title3.bold()); Spacer() }
-                            Text("File unavailable").font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.secondary)
-                            Text("Файл для этой функции ещё не подключён. Применение и восстановление станут доступны после проверки файла и механизма резервного копирования.")
-                                .font(.subheadline).foregroundStyle(VintageTheme.secondary)
-                            HStack {
-                                Button("INJECT") {}.buttonStyle(VintageButton())
-                                Button("RESTORE") {}.buttonStyle(VintageButton(secondary: true))
-                            }.disabled(true)
+                    if let resetGuestCard {
+                        resetGuestCard
+                    } else {
+                        VintageCard {
+                            VStack(alignment: .leading, spacing: 16) {
+                                Label("RESET GUEST", systemImage: "arrow.clockwise").font(.title3.bold())
+                                if store.isBusy {
+                                    ProgressView("Загружаем каталог…")
+                                } else if let item = store.items.first(where: VintageGuestPackage.matches), item.isLocked {
+                                    Text("Файл защищён паролем. Разблокируйте его для продолжения.")
+                                        .font(.subheadline).foregroundStyle(VintageTheme.secondary)
+                                    Button("UNLOCK") { store.requestUnlock(for: item) }.buttonStyle(VintageButton())
+                                } else {
+                                    Text("File unavailable").font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.secondary)
+                                }
+                                HStack {
+                                    Button("INJECT") {}.buttonStyle(VintageButton())
+                                    Button("RESTORE") {}.buttonStyle(VintageButton(secondary: true))
+                                }.disabled(true)
+                            }
                         }
                     }
                 }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)

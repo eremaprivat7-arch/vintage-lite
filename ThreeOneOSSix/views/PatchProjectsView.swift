@@ -702,6 +702,8 @@ struct PatchProjectDetailView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var store: PatchProjectStore
     let projectID: UUID
+    var homePresentation = false
+    @State private var confirmGuestApply = false
     @State private var showEditor = false
     @State private var editingRule: PatchRule?
     @State private var showChangedRestoreConfirmation = false
@@ -724,6 +726,116 @@ struct PatchProjectDetailView: View {
     }
 
     var body: some View {
+        Group {
+            if homePresentation {
+                VintageHomeView(resetGuestCard: AnyView(homeGuestCard))
+            } else {
+                detailList
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(homePresentation ? "VintageLite" : (item?.displayName ?? language.text("patch.title")))
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(isWorking)
+        .interactiveDismissDisabled(isWorking)
+        .onAppear(perform: refreshReceipt)
+        .onChange(of: store.isPatchOperationRunning) { running in
+            if !running { refreshReceipt() }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active && !store.isPatchOperationRunning { refreshReceipt() }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if isWorking {
+                    ProgressView()
+                } else if !isWorkspaceProject, item?.canInspectContents == true {
+                    Button(language.text("patch.edit")) { showEditor = true }
+                        .disabled(item?.project == nil)
+                }
+            }
+        }
+        .sheet(isPresented: $showRecovery) {
+            NavigationStack {
+                AppliedPatchRecoveryView(store: store, isWorking: $recoveryWorking, conflictingProject: item?.project)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(language.text("common.done")) { showRecovery = false }
+                                .disabled(recoveryWorking)
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $showEditor) {
+            if let item, let project = item.project {
+                PatchProjectEditorView(
+                    existingProject: project,
+                    passwordIsProtected: item.summary.isPasswordProtected
+                ) { updatedProject, _ in
+                    store.update(project: updatedProject)
+                }
+            }
+        }
+        .sheet(item: $editingRule) { rule in
+            PatchRuleEditorView(rule: rule) { updatedRule in
+                updateRule(updatedRule)
+            }
+        }
+        .confirmationDialog(
+            language.text("patch.restore_changed_title"),
+            isPresented: $showChangedRestoreConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(language.text("patch.restore_changed_action"), role: .destructive) {
+                restore(allowChangedTargets: true)
+            }
+            Button(language.text("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(changedRestoreMessage)
+        }
+        .scrollContentBackground(.hidden)
+        .background(VintageTheme.background)
+        .overlay {
+            if isWorking {
+                OperationStatusView(state: vintageOperationState, title: item?.displayName ?? "VintageLite", detail: progressText, progress: vintageStageProgress)
+            } else if let alert = actionAlert, alert.messageKey != "patch.error.target_busy" {
+                OperationStatusView(
+                    state: alert.titleKey == "common.failed" ? .failed : (alert.messageKey == "patch.restored_message" ? .restored : .applied),
+                    title: item?.displayName ?? "VintageLite", detail: alert.message(language: language),
+                    close: { actionAlert = nil })
+            }
+        }
+        .onChange(of: isWorking) { working in
+            if working { VintageVoiceManager.shared.speak(.processing) }
+        }
+        .onChange(of: actionAlert?.id) { _ in
+            guard let alert = actionAlert else { return }
+            let success = alert.titleKey == "common.done"
+            VintageVoiceManager.shared.speak(success ? (alert.messageKey == "patch.restored_message" ? .restored : .success) : .failed)
+            VintageHapticManager.result(success: success)
+            VintageSoundManager.shared.play(success ? .success : .failure)
+        }
+        .alert(item: Binding(
+            get: { actionAlert?.messageKey == "patch.error.target_busy" ? actionAlert : nil },
+            set: { actionAlert = $0 }
+        )) { alert in
+            if alert.messageKey == "patch.error.target_busy" {
+                return Alert(
+                    title: Text(language.text(alert.titleKey)),
+                    message: Text(alert.message(language: language)),
+                    primaryButton: .default(Text(language.text("patch.recovery.open"))) { showRecovery = true },
+                    secondaryButton: .cancel(Text(language.text("common.cancel")))
+                )
+            }
+            return Alert(
+                title: Text(language.text(alert.titleKey)),
+                message: Text(alert.message(language: language)),
+                dismissButton: .default(Text(language.text("common.ok")))
+            )
+        }
+    }
+
+    private var detailList: some View {
         List {
             if let item, let project = item.project {
                 if project.isPrivate && !item.canInspectContents && !item.isBundled {
@@ -852,105 +964,32 @@ struct PatchProjectDetailView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle(item?.displayName ?? language.text("patch.title"))
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(isWorking)
-        .interactiveDismissDisabled(isWorking)
-        .onAppear(perform: refreshReceipt)
-        .onChange(of: store.isPatchOperationRunning) { running in
-            if !running { refreshReceipt() }
-        }
-        .onChange(of: scenePhase) { phase in
-            if phase == .active && !store.isPatchOperationRunning { refreshReceipt() }
-        }
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                if isWorking {
-                    ProgressView()
-                } else if !isWorkspaceProject, item?.canInspectContents == true {
-                    Button(language.text("patch.edit")) { showEditor = true }
-                        .disabled(item?.project == nil)
+    }
+
+    private var homeGuestCard: some View {
+        VintageCard {
+            VStack(alignment: .leading, spacing: 16) {
+                Label("RESET GUEST", systemImage: "arrow.clockwise").font(.title3.bold())
+                Text(receipt != nil ? "Applied · Backup available" : "Ready")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(receipt != nil ? VintageTheme.success : VintageTheme.secondary)
+                Text("Применение существующего пакета. RESTORE восстанавливает сохранённые оригиналы.")
+                    .font(.subheadline).foregroundStyle(VintageTheme.secondary)
+                HStack {
+                    Button("INJECT") { confirmGuestApply = true }
+                        .buttonStyle(VintageButton())
+                        .disabled(item?.project == nil || receipt != nil || isWorking || store.isBusy || store.isPatchOperationRunning || appState.kernelExploitRunning || !license.allowed)
+                    Button("RESTORE") { setPatchEnabled(false) }
+                        .buttonStyle(VintageButton(secondary: true))
+                        .disabled(receipt == nil || isWorking || store.isBusy || store.isPatchOperationRunning || appState.kernelExploitRunning)
                 }
             }
         }
-        .sheet(isPresented: $showRecovery) {
-            NavigationStack {
-                AppliedPatchRecoveryView(store: store, isWorking: $recoveryWorking, conflictingProject: item?.project)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(language.text("common.done")) { showRecovery = false }
-                                .disabled(recoveryWorking)
-                        }
-                    }
-            }
-        }
-        .sheet(isPresented: $showEditor) {
-            if let item, let project = item.project {
-                PatchProjectEditorView(
-                    existingProject: project,
-                    passwordIsProtected: item.summary.isPasswordProtected
-                ) { updatedProject, _ in
-                    store.update(project: updatedProject)
-                }
-            }
-        }
-        .sheet(item: $editingRule) { rule in
-            PatchRuleEditorView(rule: rule) { updatedRule in
-                updateRule(updatedRule)
-            }
-        }
-        .confirmationDialog(
-            language.text("patch.restore_changed_title"),
-            isPresented: $showChangedRestoreConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button(language.text("patch.restore_changed_action"), role: .destructive) {
-                restore(allowChangedTargets: true)
-            }
-            Button(language.text("common.cancel"), role: .cancel) {}
+        .confirmationDialog("Применить RESET GUEST?", isPresented: $confirmGuestApply, titleVisibility: .visible) {
+            Button("INJECT", role: .destructive) { setPatchEnabled(true) }
+            Button("Отмена", role: .cancel) {}
         } message: {
-            Text(changedRestoreMessage)
-        }
-        .scrollContentBackground(.hidden)
-        .background(VintageTheme.background)
-        .overlay {
-            if isWorking {
-                OperationStatusView(state: vintageOperationState, title: item?.displayName ?? "VintageLite", detail: progressText, progress: vintageStageProgress)
-            } else if let alert = actionAlert, alert.messageKey != "patch.error.target_busy" {
-                OperationStatusView(
-                    state: alert.titleKey == "common.failed" ? .failed : (alert.messageKey == "patch.restored_message" ? .restored : .applied),
-                    title: item?.displayName ?? "VintageLite", detail: alert.message(language: language),
-                    close: { actionAlert = nil })
-            }
-        }
-        .onChange(of: isWorking) { working in
-            if working { VintageVoiceManager.shared.speak(.processing) }
-        }
-        .onChange(of: actionAlert?.id) { _ in
-            guard let alert = actionAlert else { return }
-            let success = alert.titleKey == "common.done"
-            VintageVoiceManager.shared.speak(success ? (alert.messageKey == "patch.restored_message" ? .restored : .success) : .failed)
-            VintageHapticManager.result(success: success)
-            VintageSoundManager.shared.play(success ? .success : .failure)
-        }
-        .alert(item: Binding(
-            get: { actionAlert?.messageKey == "patch.error.target_busy" ? actionAlert : nil },
-            set: { actionAlert = $0 }
-        )) { alert in
-            if alert.messageKey == "patch.error.target_busy" {
-                return Alert(
-                    title: Text(language.text(alert.titleKey)),
-                    message: Text(alert.message(language: language)),
-                    primaryButton: .default(Text(language.text("patch.recovery.open"))) { showRecovery = true },
-                    secondaryButton: .cancel(Text(language.text("common.cancel")))
-                )
-            }
-            return Alert(
-                title: Text(language.text(alert.titleKey)),
-                message: Text(alert.message(language: language)),
-                dismissButton: .default(Text(language.text("common.ok")))
-            )
+            Text("Сброс гостевого профиля может затронуть локальные данные. Используйте только для собственных данных.")
         }
     }
 

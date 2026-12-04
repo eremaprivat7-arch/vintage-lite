@@ -37,7 +37,7 @@ struct PrivateContentView: View {
     }
 
     private var localItems: [PatchLibraryItem] {
-        store.items.filter { $0.vintageCategory == category }
+        store.items.filter { $0.vintageCategory == category && !VintageGuestPackage.matches($0) }
     }
 
     private var matchingRemote: [PrivateContentAsset] {
