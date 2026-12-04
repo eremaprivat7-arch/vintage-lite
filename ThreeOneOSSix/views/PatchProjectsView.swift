@@ -912,7 +912,32 @@ struct PatchProjectDetailView: View {
         } message: {
             Text(changedRestoreMessage)
         }
-        .alert(item: $actionAlert) { alert in
+        .scrollContentBackground(.hidden)
+        .background(VintageTheme.background)
+        .overlay {
+            if isWorking {
+                OperationStatusView(state: vintageOperationState, title: item?.displayName ?? "VintageLite", detail: progressText, progress: vintageStageProgress)
+            } else if let alert = actionAlert, alert.messageKey != "patch.error.target_busy" {
+                OperationStatusView(
+                    state: alert.titleKey == "common.failed" ? .failed : (alert.messageKey == "patch.restored_message" ? .restored : .applied),
+                    title: item?.displayName ?? "VintageLite", detail: alert.message(language: language),
+                    close: { actionAlert = nil })
+            }
+        }
+        .onChange(of: isWorking) { working in
+            if working { VintageVoiceManager.shared.speak(.processing) }
+        }
+        .onChange(of: actionAlert?.id) { _ in
+            guard let alert = actionAlert else { return }
+            let success = alert.titleKey == "common.done"
+            VintageVoiceManager.shared.speak(success ? (alert.messageKey == "patch.restored_message" ? .restored : .success) : .failed)
+            VintageHapticManager.result(success: success)
+            VintageSoundManager.shared.play(success ? .success : .failure)
+        }
+        .alert(item: Binding(
+            get: { actionAlert?.messageKey == "patch.error.target_busy" ? actionAlert : nil },
+            set: { actionAlert = $0 }
+        )) { alert in
             if alert.messageKey == "patch.error.target_busy" {
                 return Alert(
                     title: Text(language.text(alert.titleKey)),
@@ -979,6 +1004,18 @@ struct PatchProjectDetailView: View {
                 messageKey: "patch.error.invalid_project"
             )
         }
+    }
+
+    private var vintageOperationState: VintageOperationState {
+        if case .restoring = applyProgress { return .restoring }
+        return .processing
+    }
+
+    private var vintageStageProgress: Double? {
+        if case .writingFile(let current, let total) = applyProgress, total > 0 {
+            return Double(current) / Double(total)
+        }
+        return nil
     }
 
     private var progressText: String {

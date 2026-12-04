@@ -9,7 +9,7 @@ on:
       publish:
         description: 'Publish the IPA in GitHub Releases'
         type: boolean
-        default: true
+        default: false
         required: true
 
 permissions:
@@ -31,6 +31,7 @@ jobs:
       - name: Check the complete app and bundled packages
         run: |
           python3 Tests/check_private_release.py
+          python3 Tests/check_winter_ui.py
           bash Tests/check_bundled_packages.sh
           bash Tests/run_patch_transaction_tests.sh
           node --experimental-sqlite Tests/private_content.test.mjs

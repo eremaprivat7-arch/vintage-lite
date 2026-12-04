@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        F8210003 /* VintageFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200003; };
+        F8210002 /* VintageScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200002; };
+        F8210001 /* VintageTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200001; };
         F37A0001 /* Patches in Resources */ = {isa = PBXBuildFile; fileRef = F37A0002; };
         3106F200 /* PrivateContentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106F100; };
         3106F201 /* PrivateContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106F101; };
@@ -126,6 +129,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+        F8200003 /* VintageFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageFeedback.swift; sourceTree = "<group>"; };
+        F8200002 /* VintageScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageScreens.swift; sourceTree = "<group>"; };
+        F8200001 /* VintageTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageTheme.swift; sourceTree = "<group>"; };
         F37A0002 /* Patches */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../ThreeOneOSFive/Patches"; sourceTree = "<group>"; };
         3106F100 /* PrivateContentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateContentClient.swift; sourceTree = "<group>"; };
         3106F101 /* PrivateContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateContentView.swift; sourceTree = "<group>"; };
@@ -328,6 +334,8 @@
 		3105A404 /* views */ = {
 			isa = PBXGroup;
 			children = (
+                F8200002 /* VintageScreens.swift */,
+                F8200001 /* VintageTheme.swift */,
 				3105A098 /* DesignSystem.swift */,
 				3105A023 /* SettingsView.swift */,
                 3106F101 /* PrivateContentView.swift */,
@@ -372,6 +380,7 @@
 		3105A405 /* helpers */ = {
 			isa = PBXGroup;
 			children = (
+                F8200003 /* VintageFeedback.swift */,
 				3105A099 /* Localization.swift */,
 				3105A104 /* ContainerStore.swift */,
                 3106F100 /* PrivateContentClient.swift */,
@@ -531,6 +540,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                F8210003 /* VintageFeedback.swift in Sources */,
+                F8210002 /* VintageScreens.swift in Sources */,
+                F8210001 /* VintageTheme.swift in Sources */,
                 3106F200,
                 3106F201,
 				3105A200, 3105A201, 3105A203, 3105A204,
