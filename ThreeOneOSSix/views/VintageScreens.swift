@@ -1,0 +1,237 @@
+import SwiftUI
+import UIKit
+
+struct VintageSplashView: View {
+    var message = "Проверяем доступ…"
+    var checking = true
+    var retry: (() -> Void)? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(VintagePreference.animation) private var animations = true
+    @State private var visible = false
+    var body: some View {
+        VStack(spacing: 22) {
+            Spacer()
+            VintageLogo(size: 112)
+            Text("VINTAGELITE").font(.system(.largeTitle, design: .rounded).weight(.heavy)).tracking(2)
+            Text("PREMIUM EXPERIENCE").font(.caption.weight(.medium)).tracking(4).foregroundStyle(VintageTheme.secondary)
+            Spacer()
+            if checking { ProgressView().tint(VintageTheme.accent) }
+            Text(message).font(.subheadline).multilineTextAlignment(.center).foregroundStyle(VintageTheme.secondary)
+            if !checking, let retry { Button("Повторить проверку", action: retry).buttonStyle(VintageButton()) }
+            Text("v\(VintageRelease.version) · \(VintageRelease.build)").font(.caption.monospaced()).foregroundStyle(VintageTheme.secondary)
+        }
+        .padding(32).frame(maxWidth: 520).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(VintageTheme.background.ignoresSafeArea())
+        .opacity(visible ? 1 : 0)
+        .onAppear { withAnimation(animations && !reduceMotion ? .easeOut(duration: 0.25) : nil) { visible = true } }
+    }
+}
+
+struct VintageBanner: View {
+    var title = "VintageLite"
+    var subtitle = "WINTER EDITION"
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            GeometryReader { proxy in
+                Image("VintageSky").resizable().scaledToFill()
+                    .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+            }
+            LinearGradient(colors: [VintageTheme.accent.opacity(0.08), .black.opacity(0.85)], startPoint: .topTrailing, endPoint: .bottomLeading)
+            VStack(alignment: .leading, spacing: 7) {
+                Text(subtitle).font(.caption2.weight(.bold)).tracking(3).foregroundStyle(.white.opacity(0.7))
+                Text(title).font(.system(.largeTitle, design: .rounded).weight(.bold)).italic()
+            }.padding(22)
+        }.frame(height: 176).clipShape(RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.16)))
+    }
+}
+
+struct VintageHomeView: View {
+    @EnvironmentObject private var license: LicenseSession
+    @State private var cleaning = false
+    @State private var result: Int64?
+    @State private var showOperation = false
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    HStack(spacing: 12) {
+                        VintageLogo(size: 42)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("VintageLite").font(.title2.bold()).italic()
+                            Text("PREMIUM EXPERIENCE").font(.system(size: 9, weight: .semibold)).tracking(2).foregroundStyle(VintageTheme.secondary)
+                        }
+                        Spacer()
+                        NavigationLink { VintageSettingsView() } label: {
+                            Image(systemName: "gearshape").frame(width: 44, height: 44)
+                        }.accessibilityLabel("Настройки")
+                    }
+                    VintageBanner()
+                    HStack(alignment: .top, spacing: 12) {
+                        Label(license.busy ? "Проверка сервера…" : (license.allowed ? "Доступ подтверждён" : "Нет подтверждения"), systemImage: "network")
+                        Spacer(minLength: 0)
+                        Label(license.allowed ? "License active" : "License inactive", systemImage: "key.horizontal")
+                    }.font(.caption).foregroundStyle(license.allowed ? VintageTheme.success : VintageTheme.secondary)
+                    VintageCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Label("CLEANER", systemImage: "sparkles").font(.title3.bold())
+                            Text("Безопасная очистка HTTP-кэша VintageLite. Ключи, документы и резервные копии сохраняются.")
+                                .font(.subheadline).foregroundStyle(VintageTheme.secondary)
+                            if let result {
+                                Text("Освобождено: \(ByteCountFormatter.string(fromByteCount: result, countStyle: .file))")
+                                    .font(.caption.monospacedDigit()).foregroundStyle(VintageTheme.success)
+                            }
+                            Button(action: clean) { Label("CLEANER", systemImage: "sparkles") }
+                                .buttonStyle(VintageButton()).disabled(cleaning)
+                        }
+                    }
+                    VintageCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            HStack { Label("RESET GUEST", systemImage: "arrow.clockwise").font(.title3.bold()); Spacer() }
+                            Text("File unavailable").font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.secondary)
+                            Text("Файл для этой функции ещё не подключён. Применение и восстановление станут доступны после проверки файла и механизма резервного копирования.")
+                                .font(.subheadline).foregroundStyle(VintageTheme.secondary)
+                            HStack {
+                                Button("INJECT") {}.buttonStyle(VintageButton())
+                                Button("RESTORE") {}.buttonStyle(VintageButton(secondary: true))
+                            }.disabled(true)
+                        }
+                    }
+                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+            }
+            .background(VintageTheme.background).toolbar(.hidden, for: .navigationBar)
+            .overlay {
+                if showOperation {
+                    OperationStatusView(state: cleaning ? .processing : .applied, title: "CLEANER",
+                        detail: cleaning ? "Очищаем HTTP-кэш приложения…" : "Освобождено: \(ByteCountFormatter.string(fromByteCount: result ?? 0, countStyle: .file)). Личные данные не затронуты.",
+                        close: { showOperation = false })
+                }
+            }
+        }
+    }
+    @MainActor private func clean() {
+        guard !cleaning else { return }
+        cleaning = true; showOperation = true
+        VintageHapticManager.selection()
+        VintageVoiceManager.shared.speak(.processing)
+        Task {
+            let freed = await Task.detached(priority: .utility) {
+                let cache = URLCache.shared
+                let before = cache.currentDiskUsage
+                cache.removeAllCachedResponses()
+                return Int64(max(0, before - cache.currentDiskUsage))
+            }.value
+            result = freed; cleaning = false
+            if phase == .active {
+                VintageVoiceManager.shared.speak(.cleaned)
+                VintageHapticManager.result(success: true)
+                VintageSoundManager.shared.play(.success)
+            }
+        }
+    }
+}
+
+struct VintageAccountView: View {
+    @EnvironmentObject private var license: LicenseSession
+    @Environment(\.scenePhase) private var phase
+    @State private var confirmCopy = false
+    @State private var copied = false
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    VintageBanner(title: "Your account", subtitle: "VINTAGELITE MEMBERSHIP")
+                    VintageCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Label(license.allowed ? "Ключ активен" : "Доступ не подтверждён", systemImage: "checkmark.shield")
+                                .foregroundStyle(license.allowed ? VintageTheme.success : VintageTheme.secondary)
+                            if let end = license.expiresAt {
+                                TimelineView(.periodic(from: .now, by: phase == .active ? 1 : 3600)) { tick in
+                                    Text(remaining(end, now: tick.date)).font(.system(.largeTitle, design: .rounded).bold())
+                                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                                }
+                                Text("До \(end.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(VintageTheme.secondary)
+                            } else { Text("Уточняем срок ключа…").foregroundStyle(VintageTheme.secondary) }
+                            Divider()
+                            Text("Ключ: •••• " + String(license.activeKey.suffix(4))).font(.subheadline.monospaced())
+                        }
+                    }
+                    VintageCard {
+                        VStack(spacing: 15) {
+                            LabeledContent("Устройство", value: AppInfo.displayMachineName)
+                            LabeledContent("iOS", value: AppInfo.osVersion)
+                            LabeledContent("VintageLite", value: "\(VintageRelease.version) (\(VintageRelease.build))")
+                            LabeledContent("Проверка сервера", value: license.busy ? "Выполняется" : (license.allowed ? "Доступ подтверждён" : "Нет подтверждения"))
+                        }.font(.subheadline)
+                    }
+                    VintageCard {
+                        VStack(alignment: .leading, spacing: 15) {
+                            Text("Бонус за ключ").font(.headline)
+                            Text("При необходимости скопируй ключ для личного чата с ботом.").font(.subheadline).foregroundStyle(VintageTheme.secondary)
+                            Button(copied ? "Ключ скопирован" : "Скопировать ключ") { confirmCopy = true }
+                                .disabled(license.activeKey.isEmpty).buttonStyle(VintageButton(secondary: true))
+                            Link("Получить бонус", destination: URL(string: "https://t.me/vintagelite_bot")!).buttonStyle(VintageButton())
+                            Link("Канал обновлений", destination: URL(string: "https://t.me/VintageLiteStatus")!)
+                        }
+                    }
+                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+            }
+            .background(VintageTheme.background).navigationTitle("ACCOUNT").navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("Скопировать полный ключ в буфер обмена?", isPresented: $confirmCopy, titleVisibility: .visible) {
+                Button("Скопировать") {
+                    UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: license.activeKey]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
+                    copied = true
+                }
+                Button("Отмена", role: .cancel) {}
+            }
+        }
+    }
+    private func remaining(_ end: Date, now: Date) -> String {
+        let s = max(0, Int(end.timeIntervalSince(now)))
+        return String(format: "%d д %02d:%02d:%02d", s / 86400, s / 3600 % 24, s / 60 % 60, s % 60)
+    }
+}
+
+struct VintageSettingsView: View {
+    @State private var showSystemSettings = false
+    @State private var showLogs = false
+    @AppStorage(VintagePreference.snow) private var snow = true
+    @AppStorage(VintagePreference.voice) private var voice = true
+    @AppStorage(VintagePreference.sound) private var sound = true
+    @AppStorage(VintagePreference.haptic) private var haptic = true
+    @AppStorage(VintagePreference.animation) private var animations = true
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                VintageBanner(title: "Make it yours", subtitle: "VINTAGELITE SETTINGS")
+                VintageCard {
+                    VStack(spacing: 18) {
+                        Toggle(isOn: $snow) { Label("Snow Effect", systemImage: "snowflake") }
+                        Divider()
+                        Toggle(isOn: $voice) { Label("Voice Assistant", systemImage: "waveform") }
+                        Divider()
+                        Toggle(isOn: $sound) { Label("Sound Effects", systemImage: "speaker.wave.2") }
+                        Divider()
+                        Toggle(isOn: $haptic) { Label("Haptic Feedback", systemImage: "hand.tap") }
+                        Divider()
+                        Toggle(isOn: $animations) { Label("Interface Animations", systemImage: "sparkles") }
+                    }.font(.subheadline)
+                }
+                Text("Снег приостанавливается в фоне, при Reduce Motion и энергосбережении. Голос использует доступный системный английский голос и уважает беззвучный режим.")
+                    .font(.caption).foregroundStyle(VintageTheme.secondary)
+                VintageCard {
+                    VStack(alignment: .leading, spacing: 20) {
+                        LabeledContent("VintageLite", value: "\(VintageRelease.version) (\(VintageRelease.build))")
+                        Button { showSystemSettings = true } label: { Label("Системные настройки и сведения", systemImage: "slider.horizontal.3") }
+                        Button { showLogs = true } label: { Label("Журнал приложения", systemImage: "terminal") }
+                        Link("Поддержка · @osinxff", destination: URL(string: "https://t.me/osinxff")!)
+                        Link("Канал обновлений", destination: URL(string: "https://t.me/VintageLiteStatus")!)
+                    }.font(.subheadline)
+                }
+            }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+        }.background(VintageTheme.background).navigationTitle("SETTINGS").navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showSystemSettings) { SettingsView() }
+            .sheet(isPresented: $showLogs) { LogView() }
+    }
+}

@@ -1,36 +1,14 @@
 import SwiftUI
 import UIKit
 
-private enum VintageTab: CaseIterable, Identifiable {
-    case home
-    case patches
-    case account
-
-    var id: Self { self }
-
-    func title(in language: AppLanguage) -> String {
-        switch self {
-        case .home: return language.text("tab.home")
-        case .patches: return language.text("tab.patches")
-        case .account: return "Аккаунт"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .home: return "house.fill"
-        case .patches: return "shippingbox.fill"
-        case .account: return "person.crop.circle.fill"
-        }
-    }
-}
+private typealias VintageTab = VintageDestination
 
 struct ContentView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
-    @State private var selection: VintageTab = .patches
+    @State private var selection: VintageTab = .home
 
     var body: some View {
         Group {
@@ -55,12 +33,15 @@ struct ContentView: View {
         TabView(selection: $selection) {
             ForEach(VintageTab.allCases) { tab in
                 tabContent(tab)
+                    .toolbar(.hidden, for: .tabBar)
                     .tabItem {
-                        CompactTabLabel(title: tab.title(in: language), systemImage: tab.systemImage)
+                        CompactTabLabel(title: tab.rawValue, systemImage: tab.symbol)
                     }
                     .tag(tab)
             }
         }
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) { VintageTabBar(selection: $selection) }
     }
 
     private var regularLayout: some View {
@@ -70,7 +51,7 @@ struct ContentView: View {
                     Button {
                         withAnimation(.easeInOut(duration: 0.18)) { selection = tab }
                     } label: {
-                        Label(tab.title(in: language), systemImage: tab.systemImage)
+                        Label(tab.rawValue, systemImage: tab.symbol)
                             .fontWeight(tab == selection ? .semibold : .regular)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -93,11 +74,13 @@ struct ContentView: View {
     private func tabContent(_ tab: VintageTab) -> some View {
         switch tab {
         case .home:
-            DashboardView()
+            VintageHomeView()
         case .patches:
             NavigationStack { PrivateContentView() }
         case .account:
-            LicenseAccountView()
+            VintageAccountView()
+        case .settings:
+            NavigationStack { VintageSettingsView() }
         }
     }
 }
