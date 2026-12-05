@@ -130,6 +130,7 @@ final class VintageSoundManager {
 enum VintageResultFeedback {
     static func play(success: Bool, restored: Bool = false) {
         VintageVoiceManager.shared.stop()
+        VintageSoundManager.shared.stop()
         VintageHapticManager.result(success: success)
         if success {
             if !VintageSoundManager.shared.play(restored ? .restored : .success) {
@@ -176,7 +177,7 @@ struct VintageExperienceModifier: ViewModifier {
     @MainActor private func greetIfActive() {
         guard phase == .active, !greeted else { return }
         greeted = true
-        VintageSoundManager.shared.play(.launch)
-        VintageVoiceManager.shared.speak(.welcome)
+        if VintagePreference.enabled(VintagePreference.voice) { VintageVoiceManager.shared.speak(.welcome) }
+        else { VintageSoundManager.shared.play(.launch) }
     }
 }

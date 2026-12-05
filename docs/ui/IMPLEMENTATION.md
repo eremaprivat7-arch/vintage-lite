@@ -23,3 +23,7 @@ Python licensing-source hash and resource checks pass, all 26 original packages 
 ## On-device acceptance still required
 
 Install the unsigned test IPA with the existing compatible signing setup. Verify Home/Aim/Skin/Misc/More on small and large iPhones; actual ON/OFF audio including silent switch, voice toggles, VoiceOver, low power, Reduce Motion; license restore; patch apply/restore/conflict and backup behavior. No physical iPhone is attached to this environment. This UI change does not fix OS/container-access errors or make licensing uncrackable. See SECURITY-AUDIT.md for the separate security work.
+
+## Delivery status
+
+Changed Swift syntax, PBX structure, original audio decoded-byte equality, unchanged core/service/resource checks and server tests pass locally. GitHub upload blocked by automatic approval review because the target repository is public; explicit permission to publish the new source/media is required. No new GitHub CI run or IPA exists for 2.3.0 yet. Earlier CI success was for the previous layout and does not validate this revision.

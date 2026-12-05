@@ -136,11 +136,12 @@ struct VintageNavigationStyle: ButtonStyle {
 }
 
 struct VintageMoreView: View {
+    @State private var showAccount = false
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    NavigationLink { VintageAccountView() } label: {
+                    Button { showAccount = true } label: {
                         VintageFeatureRow(title: "Account", subtitle: "License and bonus", icon: "person.crop.circle")
                     }
                     NavigationLink { VintageSettingsView() } label: {
@@ -149,6 +150,7 @@ struct VintageMoreView: View {
                 }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }.background(VintageTheme.background).navigationTitle("MORE").navigationBarTitleDisplayMode(.inline)
                 .buttonStyle(VintageNavigationStyle())
+                .sheet(isPresented: $showAccount) { VintageAccountView() }
         }
     }
 }

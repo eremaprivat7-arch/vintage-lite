@@ -5,6 +5,11 @@ enum VintageCatalogScope: String { case all = "PATCHES", aim = "AIM", skin = "SK
 struct PrivateContentView: View {
     var scope: VintageCatalogScope = .all
     var collection: String? = nil
+    init(scope: VintageCatalogScope = .all, collection: String? = nil) {
+        self.scope = scope
+        self.collection = collection
+        _category = State(initialValue: scope == .skin ? .skin : (scope == .misc ? .fps : .boost))
+    }
     @State private var gameMax = false
     private var availableCategories: [VintageCategory] {
         scope == .misc ? [.fps, .holo] : VintageCategory.allCases
@@ -340,7 +345,6 @@ struct PrivateContentView: View {
             if state.working { VintageVoiceManager.shared.speak(.processing) }
             else {
                 VintageResultFeedback.play(success: state != .failed, restored: state == .restored)
-                VintageHapticManager.result(success: state != .failed)
             }
         }
         .navigationTitle(asset.title)
