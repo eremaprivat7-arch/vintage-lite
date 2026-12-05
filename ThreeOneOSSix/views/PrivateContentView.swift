@@ -60,7 +60,7 @@ struct PrivateContentView: View {
             $0.category == category.rawValue && !localIDs.contains($0.package_id.lowercased())
         }.filter { collection == nil || skinCollection($0.title) == collection }
         // Remote metadata does not assert Max compatibility; never guess a target.
-        .filter { scope != .aim || !gameMax }
+        .filter { _ in scope != .aim || !gameMax }
     }
 
     private var localItems: [PatchLibraryItem] {
