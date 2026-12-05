@@ -26,4 +26,4 @@ Install the unsigned test IPA with the existing compatible signing setup. Verify
 
 ## Delivery status
 
-Changed Swift syntax, PBX structure, original audio decoded-byte equality, unchanged core/service/resource checks and server tests pass locally. GitHub upload blocked by automatic approval review because the target repository is public; explicit permission to publish the new source/media is required. No new GitHub CI run or IPA exists for 2.3.0 yet. Earlier CI success was for the previous layout and does not validate this revision.
+Owner explicitly approved publication to the public CI branch. Sources/media uploaded to ci/vintage-approved-2.3.0. First Xcode run passed all preflight tests, then detected an omitted closure parameter in the new catalog filter. Fixed before retrying the build. Physical-device acceptance remains required; no production release is published.
