@@ -33,7 +33,7 @@ struct VintageBanner: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             GeometryReader { proxy in
-                Image("VintageSky").resizable().scaledToFill()
+                Image("VintageAnime").resizable().scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height).clipped()
             }
             LinearGradient(colors: [VintageTheme.accent.opacity(0.08), .black.opacity(0.85)], startPoint: .topTrailing, endPoint: .bottomLeading)
@@ -48,67 +48,140 @@ struct VintageBanner: View {
 
 struct VintageHomeView: View {
     @EnvironmentObject private var license: LicenseSession
+    @EnvironmentObject private var store: PatchProjectStore
+    private var guest: PatchLibraryItem? {
+        store.items.first { $0.id.uuidString == "1F1E6842-F57A-48E0-88B8-BFD7E91D0F85" }
+    }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("VintageLite").font(.title2.bold()).italic()
+                                Text("v\(VintageRelease.version)").font(.system(size: 9, weight: .semibold)).padding(4)
+                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(.white.opacity(0.35)))
+                            }
+                            Text("OFFICIAL APPLICATION").font(.system(size: 9)).tracking(2).foregroundStyle(VintageTheme.secondary)
+                        }
+                        Spacer()
+                        Link(destination: URL(string: "https://t.me/VintageLiteStatus")!) {
+                            Image(systemName: "bell").font(.title3).frame(width: 44, height: 44)
+                        }.accessibilityLabel("Канал обновлений")
+                    }
+                    VintageBanner()
+                    // One bundled banner, so a single active page indicator.
+                    Circle().fill(.white).frame(width: 5, height: 5).accessibilityHidden(true)
+                    NavigationLink { VintageCleanerView() } label: {
+                        VintageFeatureRow(title: "Cleaner", subtitle: "Clean VintageLite cache", icon: "trash")
+                    }.buttonStyle(VintageNavigationStyle())
+                    if let guest {
+                        if guest.isLocked {
+                            Button { store.requestUnlock(for: guest) } label: {
+                                VintageFeatureRow(title: "Reset Guest", subtitle: "Unlock reset guest patch", icon: "arrow.triangle.2.circlepath")
+                            }.buttonStyle(VintageNavigationStyle())
+                        } else {
+                            NavigationLink { PatchProjectDetailView(store: store, projectID: guest.id) } label: {
+                                VintageFeatureRow(title: "Reset Guest", subtitle: "Apply guest reset patch", icon: "arrow.triangle.2.circlepath")
+                            }.buttonStyle(VintageNavigationStyle())
+                        }
+                    } else {
+                        VintageFeatureRow(title: "Reset Guest", subtitle: store.isBusy ? "Loading…" : "File unavailable", icon: "arrow.triangle.2.circlepath").opacity(0.5)
+                    }
+                    VintageCard {
+                        HStack(spacing: 12) {
+                            Label(license.busy ? "Checking…" : (license.allowed ? "Access verified" : "Not verified"), systemImage: "checkmark.shield")
+                                .foregroundStyle(license.allowed ? VintageTheme.success : VintageTheme.secondary)
+                            Divider().frame(height: 24)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Label(license.allowed ? "License Active" : "License Inactive", systemImage: "key.horizontal")
+                                if let end = license.expiresAt { Text(end, style: .date).foregroundStyle(VintageTheme.secondary) }
+                            }
+                        }.font(.system(size: 10, weight: .medium)).frame(maxWidth: .infinity)
+                    }
+                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+            }.background(VintageTheme.background).toolbar(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+struct VintageFeatureRow: View {
+    let title: String
+    let subtitle: String
+    let icon: String
+    var body: some View {
+        VintageCard {
+            HStack(spacing: 18) {
+                Image(systemName: icon).font(.system(size: 29, weight: .medium))
+                    .frame(width: 38).shadow(color: VintageTheme.accent.opacity(0.45), radius: 8)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.headline)
+                    Text(subtitle).font(.caption).foregroundStyle(VintageTheme.secondary)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.right").font(.subheadline)
+            }.foregroundStyle(.white).frame(minHeight: 40)
+        }
+    }
+}
+
+struct VintageNavigationStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.65 : 1)
+            .onChange(of: configuration.isPressed) { pressed in
+                if pressed { VintageHapticManager.selection(); VintageSoundManager.shared.play(.tap) }
+            }
+    }
+}
+
+struct VintageMoreView: View {
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    NavigationLink { VintageAccountView() } label: {
+                        VintageFeatureRow(title: "Account", subtitle: "License and bonus", icon: "person.crop.circle")
+                    }
+                    NavigationLink { VintageSettingsView() } label: {
+                        VintageFeatureRow(title: "Settings", subtitle: "Sound, voice and appearance", icon: "gearshape")
+                    }
+                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+            }.background(VintageTheme.background).navigationTitle("MORE").navigationBarTitleDisplayMode(.inline)
+                .buttonStyle(VintageNavigationStyle())
+        }
+    }
+}
+
+struct VintageCleanerView: View {
     @State private var cleaning = false
     @State private var result: Int64?
     @State private var showOperation = false
     @Environment(\.scenePhase) private var phase
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    HStack(spacing: 12) {
-                        VintageLogo(size: 42)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("VintageLite").font(.title2.bold()).italic()
-                            Text("PREMIUM EXPERIENCE").font(.system(size: 9, weight: .semibold)).tracking(2).foregroundStyle(VintageTheme.secondary)
-                        }
-                        Spacer()
-                        NavigationLink { VintageSettingsView() } label: {
-                            Image(systemName: "gearshape").frame(width: 44, height: 44)
-                        }.accessibilityLabel("Настройки")
-                    }
-                    VintageBanner()
-                    HStack(alignment: .top, spacing: 12) {
-                        Label(license.busy ? "Проверка сервера…" : (license.allowed ? "Доступ подтверждён" : "Нет подтверждения"), systemImage: "network")
-                        Spacer(minLength: 0)
-                        Label(license.allowed ? "License active" : "License inactive", systemImage: "key.horizontal")
-                    }.font(.caption).foregroundStyle(license.allowed ? VintageTheme.success : VintageTheme.secondary)
-                    VintageCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Label("CLEANER", systemImage: "sparkles").font(.title3.bold())
-                            Text("Безопасная очистка HTTP-кэша VintageLite. Ключи, документы и резервные копии сохраняются.")
-                                .font(.subheadline).foregroundStyle(VintageTheme.secondary)
-                            if let result {
-                                Text("Освобождено: \(ByteCountFormatter.string(fromByteCount: result, countStyle: .file))")
-                                    .font(.caption.monospacedDigit()).foregroundStyle(VintageTheme.success)
-                            }
-                            Button(action: clean) { Label("CLEANER", systemImage: "sparkles") }
-                                .buttonStyle(VintageButton()).disabled(cleaning)
-                        }
-                    }
-                    VintageCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack { Label("RESET GUEST", systemImage: "arrow.clockwise").font(.title3.bold()); Spacer() }
-                            Text("File unavailable").font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.secondary)
-                            Text("Файл для этой функции ещё не подключён. Применение и восстановление станут доступны после проверки файла и механизма резервного копирования.")
-                                .font(.subheadline).foregroundStyle(VintageTheme.secondary)
-                            HStack {
-                                Button("INJECT") {}.buttonStyle(VintageButton())
-                                Button("RESTORE") {}.buttonStyle(VintageButton(secondary: true))
-                            }.disabled(true)
-                        }
-                    }
-                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
-            }
-            .background(VintageTheme.background).toolbar(.hidden, for: .navigationBar)
+        ScrollView {
+            VStack(spacing: 24) {
+                VintageBanner(title: "Cleaner", subtitle: "VINTAGELITE CACHE")
+                VintageCard {
+                    VStack(spacing: 20) {
+                        Image(systemName: "trash").font(.system(size: 44, weight: .light))
+                        Text("Ready to clean").font(.title2.bold())
+                        Text("Очищает только HTTP-кэш VintageLite. Аккаунты, файлы игры и резервные копии сохраняются.")
+                            .font(.subheadline).foregroundStyle(VintageTheme.secondary).multilineTextAlignment(.center)
+                        if let result { Text("Освобождено: \(ByteCountFormatter.string(fromByteCount: result, countStyle: .file))").font(.caption) }
+                        Button("CLEANER", action: clean).buttonStyle(VintageButton()).disabled(cleaning)
+                    }.frame(maxWidth: .infinity)
+                }
+            }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+        }.background(VintageTheme.background).navigationTitle("CLEANER").navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(cleaning)
             .overlay {
                 if showOperation {
                     OperationStatusView(state: cleaning ? .processing : .applied, title: "CLEANER",
-                        detail: cleaning ? "Очищаем HTTP-кэш приложения…" : "Освобождено: \(ByteCountFormatter.string(fromByteCount: result ?? 0, countStyle: .file)). Личные данные не затронуты.",
+                        detail: cleaning ? "Очищаем HTTP-кэш…" : "Освобождено: \(ByteCountFormatter.string(fromByteCount: result ?? 0, countStyle: .file))",
                         close: { showOperation = false })
                 }
             }
-        }
     }
     @MainActor private func clean() {
         guard !cleaning else { return }
@@ -126,7 +199,6 @@ struct VintageHomeView: View {
             if phase == .active {
                 VintageVoiceManager.shared.speak(.cleaned)
                 VintageHapticManager.result(success: true)
-                VintageSoundManager.shared.play(.success)
             }
         }
     }
@@ -204,7 +276,6 @@ struct VintageSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                VintageBanner(title: "Make it yours", subtitle: "VINTAGELITE SETTINGS")
                 VintageCard {
                     VStack(spacing: 18) {
                         Toggle(isOn: $snow) { Label("Snow Effect", systemImage: "snowflake") }

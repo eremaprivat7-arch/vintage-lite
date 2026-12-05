@@ -72,6 +72,7 @@ jobs:
           /usr/bin/zip -q -r "$RUNNER_TEMP/publish/$name" Payload
           cd "$RUNNER_TEMP/publish"
           unzip -tq "$name"
+          python3 "$GITHUB_WORKSPACE/Tests/check_winter_ui.py" "$name"
           shasum -a 256 "$name" > "$name.sha256"
           printf 'VintageLite %s (%s)\n' "$version" "$build" >> "$GITHUB_STEP_SUMMARY"
 

@@ -34,6 +34,7 @@ final class VintageVoiceManager: NSObject, AVSpeechSynthesizerDelegate {
         guard VintagePreference.enabled(VintagePreference.voice),
               UIApplication.shared.applicationState == .active,
               !UIAccessibility.isVoiceOverRunning else { return }
+        guard !VintageSoundManager.shared.resultIsPlaying else { return }
         guard cue != lastCue || Date().timeIntervalSince(lastTime) > 3 else { return }
         lastCue = cue; lastTime = Date()
         stop()
@@ -76,17 +77,32 @@ enum VintageHapticManager {
 
 @MainActor
 final class VintageSoundManager {
-    enum Cue { case tap, launch, success, failure }
+    enum Cue { case tap, launch, success, restored, failure }
     static let shared = VintageSoundManager()
     private var player: AVAudioPlayer?
+    private var playingResult = false
+    var resultIsPlaying: Bool { playingResult && player?.isPlaying == true }
     func stop() { player?.stop() }
-    func play(_ cue: Cue) {
+    @discardableResult func play(_ cue: Cue) -> Bool {
         guard VintagePreference.enabled(VintagePreference.sound),
               UIApplication.shared.applicationState == .active,
-              !UIAccessibility.isVoiceOverRunning else { return }
+              !UIAccessibility.isVoiceOverRunning else { return false }
+        if resultIsPlaying && (cue == .tap || cue == .launch) { return false }
+        if cue == .success || cue == .restored {
+            if let url = Bundle.main.url(forResource: cue == .success ? "patch-on" : "patch-off", withExtension: "m4a", subdirectory: "Sounds"),
+               let audio = try? AVAudioPlayer(contentsOf: url) {
+                VintageVoiceManager.shared.stop()
+                do { try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers]) } catch { return false }
+                player?.stop(); player = audio; playingResult = true
+                audio.volume = 0.55
+                return audio.play()
+            }
+            return false
+        }
+        playingResult = false
         // Short, original synthesized chimes, no network or private system sound IDs.
         let frequency: Double
-        switch cue { case .tap: frequency = 550; case .launch: frequency = 740; case .success: frequency = 880; case .failure: frequency = 240 }
+        switch cue { case .tap: frequency = 550; case .launch: frequency = 740; case .success, .restored: frequency = 880; case .failure: frequency = 240 }
         let rate = 22050
         let count = cue == .tap ? 660 : 2205
         var data = Data()
@@ -105,8 +121,25 @@ final class VintageSoundManager {
             player?.stop()
             player = try AVAudioPlayer(data: data)
             player?.volume = 0.3
-            player?.play()
-        } catch { /* Feedback never changes the actual operation result. */ }
+            return player?.play() ?? false
+        } catch { return false }
+    }
+}
+
+@MainActor
+enum VintageResultFeedback {
+    static func play(success: Bool, restored: Bool = false) {
+        VintageVoiceManager.shared.stop()
+        VintageHapticManager.result(success: success)
+        if success {
+            if !VintageSoundManager.shared.play(restored ? .restored : .success) {
+                VintageVoiceManager.shared.speak(restored ? .restored : .success)
+            }
+        } else {
+            // Spoken failure is clearer than two overlapping audio cues.
+            if VintagePreference.enabled(VintagePreference.voice) { VintageVoiceManager.shared.speak(.failed) }
+            else { VintageSoundManager.shared.play(.failure) }
+        }
     }
 }
 
