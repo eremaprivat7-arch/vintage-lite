@@ -1,6 +1,31 @@
 import SwiftUI
 
+enum VintageCatalogScope: String { case all = "PATCHES", aim = "AIM", skin = "SKIN", misc = "MISC" }
+
 struct PrivateContentView: View {
+    var scope: VintageCatalogScope = .all
+    var collection: String? = nil
+    init(scope: VintageCatalogScope = .all, collection: String? = nil) {
+        self.scope = scope
+        self.collection = collection
+        _category = State(initialValue: scope == .skin ? .skin : (scope == .misc ? .fps : .boost))
+    }
+    @State private var gameMax = false
+    private var availableCategories: [VintageCategory] {
+        scope == .misc ? [.fps, .holo] : VintageCategory.allCases
+    }
+    private func skinCollection(_ name: String) -> String {
+        let value = name.uppercased()
+        if value.contains("ALOK") { return "ALOK COLLECTION" }
+        if value.contains("DMITR") { return "DMITRI COLLECTION" }
+        return "OTHER SKINS"
+    }
+    private var collections: [String] {
+        Array(Set(localItems.map { skinCollection($0.displayName) } + remoteItems.map { skinCollection($0.title) })).sorted()
+    }
+    private func collectionCount(_ name: String) -> Int {
+        localItems.filter { skinCollection($0.displayName) == name }.count + remoteItems.filter { skinCollection($0.title) == name }.count
+    }
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var license: LicenseSession
     @EnvironmentObject private var store: PatchProjectStore
@@ -33,11 +58,21 @@ struct PrivateContentView: View {
         let localIDs = Set(store.items.map { $0.id.uuidString.lowercased() })
         return assets.filter {
             $0.category == category.rawValue && !localIDs.contains($0.package_id.lowercased())
-        }
+        }.filter { collection == nil || skinCollection($0.title) == collection }
+        // Remote metadata does not assert Max compatibility; never guess a target.
+        .filter { scope != .aim || !gameMax }
     }
 
     private var localItems: [PatchLibraryItem] {
         store.items.filter { $0.vintageCategory == category }
+            .filter { collection == nil || skinCollection($0.displayName) == collection }
+            .filter { item in
+                guard scope == .aim else { return true }
+                if item.id.uuidString == "1F1E6842-F57A-48E0-88B8-BFD7E91D0F85" { return false }
+                let identifiers = item.project?.allBundleIdentifiers ?? []
+                if gameMax { return identifiers.contains("com.dts.freefiremax") }
+                return !identifiers.contains("com.dts.freefiremax") || identifiers.contains("com.dts.freefireth")
+            }
     }
 
     private var matchingRemote: [PrivateContentAsset] {
@@ -59,14 +94,32 @@ struct PrivateContentView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(VintageTheme.background)
 
+            if scope == .all || scope == .misc {
             Picker("Раздел", selection: $category) {
-                ForEach(VintageCategory.allCases, id: \.self) { section in
+                ForEach(availableCategories, id: \.self) { section in
                     Text(verbatim: section.rawValue).tag(section)
                 }
             }
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
             .listRowBackground(VintageTheme.background)
+
+            }
+            if scope == .aim {
+                Picker("Игра", selection: $gameMax) {
+                    Text("Free Fire · Normal").tag(false)
+                    Text("Free Fire Max").tag(true)
+                }.pickerStyle(.segmented).listRowBackground(Color.clear)
+                Text(gameMax ? "FF MAX" : "FF NORMAL").font(.caption.bold()).foregroundStyle(VintageTheme.secondary)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
+            if scope == .skin && collection == nil && query.isEmpty {
+                ForEach(collections, id: \.self) { name in
+                    NavigationLink { PrivateContentView(scope: .skin, collection: name) } label: {
+                        fileRow(title: name, subtitle: "\(collectionCount(name)) Patches", icon: "tshirt")
+                    }.listRowBackground(cardBackground).listRowSeparator(.hidden)
+                }
+            }
 
             AppSearchField(text: $search, prompt: language.text("patch.search"),
                            clearLabel: language.text("common.clear"))
@@ -84,6 +137,7 @@ struct PrivateContentView: View {
                 .listRowSeparator(.hidden)
             }
 
+            if scope != .skin || collection != nil || !query.isEmpty {
             ForEach(matchingRemote) { asset in
                 NavigationLink {
                     remoteDetail(asset)
@@ -105,6 +159,7 @@ struct PrivateContentView: View {
                 for index in offsets where !items[index].isBundled { store.delete(items[index]) }
             }
 
+            }
             if matchingRemote.isEmpty && matchingLocal.isEmpty {
                 if busy || store.isBusy {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
@@ -123,7 +178,7 @@ struct PrivateContentView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(VintageTheme.background)
-        .navigationTitle("VINTAGE LITE")
+        .navigationTitle(collection ?? scope.rawValue)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -165,15 +220,25 @@ struct PrivateContentView: View {
                   message: Text(alert.message(language: language)),
                   dismissButton: .default(Text(language.text("common.ok"))))
         }
-        .task { await refresh() }
+        .task {
+            switch scope { case .skin: category = .skin; case .misc: category = .fps; default: category = .boost }
+            await refresh()
+        }
         .refreshable { await refresh() }
         .onAppear { consumeImport() }
         .onChange(of: draftCoordinator.importRequest?.id) { _ in consumeImport() }
     }
 
     private var banner: some View {
-        VintageBanner(title: category.rawValue, subtitle: "VINTAGELITE COLLECTION")
-            .padding(.horizontal, 16).padding(.bottom, 12)
+        VintageCard {
+            HStack(spacing: 16) {
+                Image(systemName: scope == .aim ? "scope" : category.icon).font(.title)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(scope == .skin ? "MOD SKIN" : (scope == .aim ? "AIM" : category.rawValue.uppercased())).font(.headline)
+                    Text(scope == .skin ? "Collection of character skins" : "Select an available patch").font(.caption).foregroundStyle(VintageTheme.secondary)
+                }
+            }
+        }.padding(.horizontal, 16).padding(.bottom, 12)
     }
 
     private var cardBackground: some View {
@@ -187,9 +252,9 @@ struct PrivateContentView: View {
     private func fileRow(title: String, subtitle: String, icon: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.title2.weight(.bold)).foregroundStyle(.white)
-                .frame(width: 48, height: 48)
-                .background(LinearGradient(colors: [VintageTheme.accent.opacity(0.7), VintageTheme.elevated],
+                .font(.title3.weight(.medium)).foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(LinearGradient(colors: [Color.white.opacity(0.13), VintageTheme.elevated],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 13))
                 .accessibilityHidden(true)
@@ -198,9 +263,14 @@ struct PrivateContentView: View {
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.secondary)
+            if scope == .aim {
+                Text("INJECT").font(.system(size: 10, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 7)
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.55)))
+            } else {
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.secondary)
+            }
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, scope == .aim ? 7 : 14)
     }
 
     @ViewBuilder
@@ -248,7 +318,7 @@ struct PrivateContentView: View {
                 } label: {
                     Label("Применить", systemImage: "bolt.fill")
                         .font(.headline.bold()).foregroundStyle(.black)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .frame(maxWidth: .infinity).padding(.vertical, scope == .aim ? 7 : 14)
                         .background(.white, in: RoundedRectangle(cornerRadius: 14))
                 }.disabled(busy || applied)
                 if applied {
@@ -274,13 +344,15 @@ struct PrivateContentView: View {
             guard let state else { return }
             if state.working { VintageVoiceManager.shared.speak(.processing) }
             else {
-                VintageVoiceManager.shared.speak(state == .failed ? .failed : (state == .restored ? .restored : .success))
-                VintageSoundManager.shared.play(state == .failed ? .failure : .success)
-                VintageHapticManager.result(success: state != .failed)
+                VintageResultFeedback.play(success: state != .failed, restored: state == .restored)
             }
         }
         .navigationTitle(asset.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(busy)
+        .interactiveDismissDisabled(busy)
+        .onAppear { if !busy { remoteOperation = nil } }
+        .onDisappear { if !busy { remoteOperation = nil } }
         .confirmationDialog(restoreRequested ? "Восстановить оригинальные файлы?" : "Применить выбранный файл?",
                             isPresented: $confirm, titleVisibility: .visible) {
             Button(restoreRequested ? "Восстановить" : "Применить") {

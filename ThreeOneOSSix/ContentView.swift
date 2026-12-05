@@ -21,10 +21,10 @@ struct ContentView: View {
         .tint(AppTheme.accent)
         .imageScale(.small)
         .onChange(of: draftCoordinator.request?.id) { requestID in
-            if requestID != nil { selection = .patches }
+            if requestID != nil { selection = .aim }
         }
         .onChange(of: draftCoordinator.importRequest?.id) { requestID in
-            if requestID != nil { selection = .patches }
+            if requestID != nil { selection = .aim }
         }
         .patchStorePresentation(store)
     }
@@ -75,12 +75,14 @@ struct ContentView: View {
         switch tab {
         case .home:
             VintageHomeView()
-        case .patches:
-            NavigationStack { PrivateContentView() }
-        case .account:
-            VintageAccountView()
-        case .settings:
-            NavigationStack { VintageSettingsView() }
+        case .aim:
+            NavigationStack { PrivateContentView(scope: .aim) }
+        case .skin:
+            NavigationStack { PrivateContentView(scope: .skin) }
+        case .misc:
+            NavigationStack { PrivateContentView(scope: .misc) }
+        case .more:
+            VintageMoreView()
         }
     }
 }

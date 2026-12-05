@@ -696,6 +696,8 @@ private struct VintagePatchToggleStyle: ToggleStyle {
 }
 
 struct PatchProjectDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var showTechnicalDetails = false
     @EnvironmentObject private var license: LicenseSession
     @EnvironmentObject private var appState: AppState
     @Environment(\.appLanguage) private var language
@@ -726,6 +728,35 @@ struct PatchProjectDetailView: View {
     var body: some View {
         List {
             if let item, let project = item.project {
+                Section {
+                    VintageBanner(title: item.displayName, subtitle: "VINTAGELITE")
+                }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                Section {
+                    VStack(spacing: 22) {
+                        Image(systemName: receipt == nil ? "arrow.down.circle" : "checkmark.circle")
+                            .font(.system(size: 58, weight: .ultraLight))
+                            .foregroundStyle(receipt == nil ? Color.white : VintageTheme.success)
+                            .shadow(color: receipt == nil ? .clear : VintageTheme.success.opacity(0.25), radius: 14)
+                        Text(receipt == nil ? "Ready to inject" : "Patch applied")
+                            .font(.title2.bold())
+                        Text(receipt == nil ? "Apply the selected patch. Close the target app first." : "Restore the original files before switching patches.")
+                            .font(.subheadline).foregroundStyle(VintageTheme.secondary).multilineTextAlignment(.center)
+                        Button(receipt == nil ? "INJECT" : "RESTORE") { setPatchEnabled(receipt == nil) }
+                            .buttonStyle(VintageButton(secondary: receipt != nil))
+                            .disabled(isWorking || store.isBusy || store.isPatchOperationRunning || appState.kernelExploitRunning)
+                            .accessibilityIdentifier("patch.power")
+                        if receipt != nil {
+                            Button("CLOSE") { dismiss() }.buttonStyle(VintageButton(secondary: true))
+                        }
+                    }.frame(maxWidth: .infinity).padding(.vertical, 18)
+                }.listRowBackground(VintageTheme.card)
+                Section {
+                    Button { showTechnicalDetails.toggle() } label: {
+                        Label(showTechnicalDetails ? "Hide details" : "Patch details", systemImage: "info.circle")
+                    }
+                }.listRowBackground(Color.clear)
+                if showTechnicalDetails {
+
                 if project.isPrivate && !item.canInspectContents && !item.isBundled {
                     Section {
                         VStack(spacing: 10) {
@@ -815,41 +846,8 @@ struct PatchProjectDetailView: View {
                     }
                 }
 
-                Section {
-                    Toggle(isOn: Binding(
-                        get: { receipt != nil },
-                        set: { setPatchEnabled($0) }
-                    )) {
-                        Text(language.text("patch.toggle.title"))
-                            .font(.headline)
-                    }
-                    .toggleStyle(VintagePatchToggleStyle())
-                    .disabled(isWorking || store.isBusy || store.isPatchOperationRunning || appState.kernelExploitRunning)
-                    .accessibilityIdentifier("patch.power")
-                    .accessibilityHint(language.text("patch.toggle.hint"))
-
-                    if store.isPatchOperationRunning && !isWorking {
-                        ProgressView(language.text("patch.toggle.busy"))
-                    }
-
-                    if appState.kernelExploitRunning && !isWorking {
-                        ProgressView(language.text("patch.progress.device_access"))
-                    }
-
-                    if isWorking {
-                        ProgressView(progressText)
-                        TimelineView(.periodic(from: operationStarted, by: 1)) { context in
-                            let seconds = max(0, Int(context.date.timeIntervalSince(operationStarted)))
-                            Text(language.text("patch.progress.elapsed",
-                                               String(format: "%02d:%02d", seconds / 60, seconds % 60)))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                } footer: {
-                    Text(language.text("patch.toggle.hint"))
                 }
+
             }
         }
         .listStyle(.insetGrouped)
@@ -921,6 +919,7 @@ struct PatchProjectDetailView: View {
                 OperationStatusView(
                     state: alert.titleKey == "common.failed" ? .failed : (alert.messageKey == "patch.restored_message" ? .restored : .applied),
                     title: item?.displayName ?? "VintageLite", detail: alert.message(language: language),
+                    restore: alert.titleKey == "common.done" && alert.messageKey != "patch.restored_message" ? { actionAlert = nil; prepareRestore() } : nil,
                     close: { actionAlert = nil })
             }
         }
@@ -930,9 +929,7 @@ struct PatchProjectDetailView: View {
         .onChange(of: actionAlert?.id) { _ in
             guard let alert = actionAlert else { return }
             let success = alert.titleKey == "common.done"
-            VintageVoiceManager.shared.speak(success ? (alert.messageKey == "patch.restored_message" ? .restored : .success) : .failed)
-            VintageHapticManager.result(success: success)
-            VintageSoundManager.shared.play(success ? .success : .failure)
+            VintageResultFeedback.play(success: success, restored: alert.messageKey == "patch.restored_message")
         }
         .alert(item: Binding(
             get: { actionAlert?.messageKey == "patch.error.target_busy" ? actionAlert : nil },

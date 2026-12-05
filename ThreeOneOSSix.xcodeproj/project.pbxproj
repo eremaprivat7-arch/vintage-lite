@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        F8210004 /* Sounds in Resources */ = {isa = PBXBuildFile; fileRef = F8200004; };
         F8210003 /* VintageFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200003; };
         F8210002 /* VintageScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200002; };
         F8210001 /* VintageTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200001; };
@@ -129,6 +130,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+        F8200004 /* Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sounds; sourceTree = "<group>"; };
         F8200003 /* VintageFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageFeedback.swift; sourceTree = "<group>"; };
         F8200002 /* VintageScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageScreens.swift; sourceTree = "<group>"; };
         F8200001 /* VintageTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageTheme.swift; sourceTree = "<group>"; };
@@ -304,6 +306,7 @@
 				3105A120 /* Localizable.strings */,
 				3105A031 /* Assets.xcassets */,
                 F37A0002 /* Patches */,
+                F8200004 /* Sounds */,
 			);
 			path = ThreeOneOSSix;
 			sourceTree = "<group>";
@@ -530,6 +533,7 @@
 				3105A211,
 				3105A228,
                 F37A0001 /* Patches in Resources */,
+                F8210004 /* Sounds in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -671,7 +675,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "ThreeOneOSSix/ThreeOneOSSix.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -687,7 +691,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.19;
+				MARKETING_VERSION = 2.3.0;
 				OTHER_LDFLAGS = "-lz";
 				PRODUCT_BUNDLE_IDENTIFIER = com.apple.mobile.MobileHouseArrest;
 				PRODUCT_NAME = 3106;
@@ -705,7 +709,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "ThreeOneOSSix/ThreeOneOSSix.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -721,7 +725,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.19;
+				MARKETING_VERSION = 2.3.0;
 				OTHER_LDFLAGS = "-lz";
 				PRODUCT_BUNDLE_IDENTIFIER = com.apple.mobile.MobileHouseArrest;
 				PRODUCT_NAME = 3106;

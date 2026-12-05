@@ -29,7 +29,7 @@ struct VintageCard<Content: View>: View {
     var body: some View {
         content.padding(20).frame(maxWidth: .infinity, alignment: .leading)
             .background(LinearGradient(colors: [VintageTheme.elevated, VintageTheme.card], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.12), lineWidth: 0.7))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.30), lineWidth: 0.7))
     }
 }
 
@@ -41,8 +41,9 @@ struct VintageButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.subheadline.weight(.bold)).tracking(1)
             .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 12)
-            .foregroundStyle(secondary ? Color.white : Color.white)
-            .background(secondary ? VintageTheme.elevated : VintageTheme.accent.opacity(0.8), in: RoundedRectangle(cornerRadius: 15))
+            .foregroundStyle(secondary ? Color.white : Color.black)
+            .background(LinearGradient(colors: secondary ? [VintageTheme.elevated, VintageTheme.card] : [Color.white, Color(red: 0.72, green: 0.70, blue: 0.90)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 15))
+            .shadow(color: secondary ? .clear : VintageTheme.accent.opacity(0.22), radius: 9)
             .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.16)))
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)
             .scaleEffect(configuration.isPressed && animations && !reduceMotion ? 0.98 : 1)
@@ -59,10 +60,20 @@ struct VintageButton: ButtonStyle {
 struct VintageLogo: View {
     var size: CGFloat = 70
     var body: some View {
-        Image("VintageLogo").resizable().scaledToFill().frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.28))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.28).stroke(VintageTheme.accent.opacity(0.5)))
-            .shadow(color: VintageTheme.accent.opacity(0.18), radius: 18)
+        ZStack {
+            Path { p in
+                p.move(to: CGPoint(x: size * 0.08, y: size * 0.17))
+                p.addLine(to: CGPoint(x: size * 0.35, y: size * 0.27))
+                p.addLine(to: CGPoint(x: size * 0.51, y: size * 0.66))
+                p.addLine(to: CGPoint(x: size * 0.77, y: size * 0.15))
+                p.addLine(to: CGPoint(x: size * 0.94, y: size * 0.05))
+                p.addLine(to: CGPoint(x: size * 0.48, y: size * 0.93))
+                p.closeSubpath()
+            }.fill(LinearGradient(colors: [.white, Color(red: 0.58, green: 0.56, blue: 0.74), .white], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Ellipse().stroke(.white.opacity(0.8), lineWidth: 1)
+                .frame(width: size * 1.12, height: size * 0.27).rotationEffect(.degrees(-24))
+        }.frame(width: size, height: size)
+            .shadow(color: VintageTheme.accent.opacity(0.32), radius: 18)
             .accessibilityLabel("VintageLite")
     }
 }
@@ -101,14 +112,15 @@ struct SnowParticleView: View {
 }
 
 enum VintageDestination: String, CaseIterable, Identifiable {
-    case home = "HOME", patches = "PATCHES", account = "ACCOUNT", settings = "SETTINGS"
+    case home = "Home", aim = "Aim", skin = "Skin", misc = "Misc", more = "More"
     var id: Self { self }
     var symbol: String {
         switch self {
         case .home: return "house.fill"
-        case .patches: return "shippingbox.fill"
-        case .account: return "person.crop.circle.fill"
-        case .settings: return "gearshape.fill"
+        case .aim: return "scope"
+        case .skin: return "tshirt.fill"
+        case .misc: return "square.grid.2x2.fill"
+        case .more: return "ellipsis"
         }
     }
 }
@@ -131,7 +143,7 @@ struct VintageTabBar: View {
                         Text(tab.rawValue).font(.system(size: 9, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .foregroundStyle(selection == tab ? VintageTheme.accent : VintageTheme.secondary)
+                    .foregroundStyle(selection == tab ? Color.white : VintageTheme.secondary)
                     .background(selection == tab ? VintageTheme.accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 15))
                 }.buttonStyle(.plain)
                     .accessibilityLabel(tab.rawValue.capitalized)
@@ -166,10 +178,26 @@ struct OperationStatusView: View {
     var detail = ""
     var progress: Double? = nil
     var retry: (() -> Void)? = nil
+    var restore: (() -> Void)? = nil
     var close: (() -> Void)? = nil
     @State private var symbolVisible = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(VintagePreference.animation) private var animations = true
+    private var resultSymbol: String {
+        switch state {
+        case .applied, .restored: return "checkmark.circle"
+        case .failed: return "exclamationmark.circle"
+        case .unavailable: return "doc.badge.ellipsis"
+        default: return "circle.dashed"
+        }
+    }
+    private var resultColor: Color {
+        switch state {
+        case .applied, .restored: return VintageTheme.success
+        case .failed: return VintageTheme.failure
+        default: return VintageTheme.secondary
+        }
+    }
     var body: some View {
         ZStack {
             Color.black.opacity(0.78).ignoresSafeArea()
@@ -177,21 +205,27 @@ struct OperationStatusView: View {
                 VStack(spacing: 20) {
                     if state.working {
                         if let progress {
-                            ProgressView(value: min(1, max(0, progress))).tint(VintageTheme.accent)
-                            Text("\(Int(min(1, max(0, progress)) * 100))% · текущий этап").monospacedDigit()
+                            ZStack {
+                                Circle().stroke(.white.opacity(0.12), lineWidth: 5)
+                                Circle().trim(from: 0, to: min(1, max(0, progress)))
+                                    .stroke(LinearGradient(colors: [.white, VintageTheme.accent], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                Text("\(Int(min(1, max(0, progress)) * 100))%").font(.title.bold()).monospacedDigit()
+                            }.frame(width: 112, height: 112)
+                            Text("Текущий этап").font(.caption).foregroundStyle(VintageTheme.secondary)
                         } else {
                             ProgressView().controlSize(.large).tint(VintageTheme.accent)
                         }
                     } else {
-                        Image(systemName: state == .failed ? "exclamationmark.circle" : "checkmark.circle")
+                        Image(systemName: resultSymbol)
                             .font(.system(size: 52, weight: .light))
-                            .foregroundStyle(state == .failed ? VintageTheme.failure : VintageTheme.success)
+                            .foregroundStyle(resultColor)
                             .scaleEffect(symbolVisible ? 1 : 0.85)
                             .opacity(symbolVisible ? 1 : 0)
                             .onAppear {
                                 withAnimation(animations && !reduceMotion ? .easeOut(duration: 0.3) : nil) { symbolVisible = true }
                             }
-                            .shadow(color: (state == .failed ? VintageTheme.failure : VintageTheme.success).opacity(0.25), radius: 16)
+                            .shadow(color: resultColor.opacity(0.25), radius: 16)
                     }
                     Text(title).font(.title3.bold()).multilineTextAlignment(.center)
                     Text(state.label).font(.caption.weight(.semibold)).tracking(1)
@@ -200,7 +234,8 @@ struct OperationStatusView: View {
                         Link("Поддержка · @osinxff", destination: URL(string: "https://t.me/osinxff")!)
                         if let retry { Button("Повторить", action: retry).buttonStyle(VintageButton()) }
                     }
-                    if let close, !state.working { Button("Закрыть", action: close).buttonStyle(VintageButton(secondary: true)) }
+                    if let restore, state == .applied { Button("RESTORE", action: restore).buttonStyle(VintageButton(secondary: true)) }
+                    if let close, !state.working { Button("CLOSE", action: close).buttonStyle(VintageButton(secondary: true)) }
                 }.frame(maxWidth: .infinity)
             }.frame(maxWidth: 420).padding(24)
         }
