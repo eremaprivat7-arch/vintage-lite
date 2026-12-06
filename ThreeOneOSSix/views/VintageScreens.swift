@@ -189,7 +189,6 @@ struct VintageCleanerView: View {
         guard !cleaning else { return }
         cleaning = true; showOperation = true
         VintageHapticManager.selection()
-        VintageVoiceManager.shared.speak(.processing)
         Task {
             let freed = await Task.detached(priority: .utility) {
                 let cache = URLCache.shared
@@ -199,7 +198,6 @@ struct VintageCleanerView: View {
             }.value
             result = freed; cleaning = false
             if phase == .active {
-                VintageVoiceManager.shared.speak(.cleaned)
                 VintageHapticManager.result(success: true)
             }
         }
@@ -271,7 +269,6 @@ struct VintageSettingsView: View {
     @State private var showSystemSettings = false
     @State private var showLogs = false
     @AppStorage(VintagePreference.snow) private var snow = true
-    @AppStorage(VintagePreference.voice) private var voice = true
     @AppStorage(VintagePreference.sound) private var sound = true
     @AppStorage(VintagePreference.haptic) private var haptic = true
     @AppStorage(VintagePreference.animation) private var animations = true
@@ -282,8 +279,6 @@ struct VintageSettingsView: View {
                     VStack(spacing: 18) {
                         Toggle(isOn: $snow) { Label("Snow Effect", systemImage: "snowflake") }
                         Divider()
-                        Toggle(isOn: $voice) { Label("Voice Assistant", systemImage: "waveform") }
-                        Divider()
                         Toggle(isOn: $sound) { Label("Sound Effects", systemImage: "speaker.wave.2") }
                         Divider()
                         Toggle(isOn: $haptic) { Label("Haptic Feedback", systemImage: "hand.tap") }
@@ -291,7 +286,7 @@ struct VintageSettingsView: View {
                         Toggle(isOn: $animations) { Label("Interface Animations", systemImage: "sparkles") }
                     }.font(.subheadline)
                 }
-                Text("Снег приостанавливается в фоне, при Reduce Motion и энергосбережении. Голос использует доступный системный английский голос и уважает беззвучный режим.")
+                Text("Снег приостанавливается в фоне, при Reduce Motion и энергосбережении. Звуки можно отключить переключателем Sound Effects.")
                     .font(.caption).foregroundStyle(VintageTheme.secondary)
                 VintageCard {
                     VStack(alignment: .leading, spacing: 20) {
@@ -304,6 +299,10 @@ struct VintageSettingsView: View {
                 }
             }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
         }.background(VintageTheme.background).navigationTitle("SETTINGS").navigationBarTitleDisplayMode(.inline)
+            .onChange(of: snow) { _ in VintageSoundManager.shared.play(.tap) }
+            .onChange(of: sound) { enabled in if enabled { VintageSoundManager.shared.play(.tap) } }
+            .onChange(of: haptic) { _ in VintageSoundManager.shared.play(.tap) }
+            .onChange(of: animations) { _ in VintageSoundManager.shared.play(.tap) }
             .sheet(isPresented: $showSystemSettings) { SettingsView() }
             .sheet(isPresented: $showLogs) { LogView() }
     }

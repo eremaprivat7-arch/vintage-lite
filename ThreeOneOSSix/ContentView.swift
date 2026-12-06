@@ -30,18 +30,22 @@ struct ContentView: View {
     }
 
     private var compactLayout: some View {
-        TabView(selection: $selection) {
-            ForEach(VintageTab.allCases) { tab in
-                tabContent(tab)
-                    .toolbar(.hidden, for: .tabBar)
-                    .tabItem {
-                        CompactTabLabel(title: tab.rawValue, systemImage: tab.symbol)
-                    }
-                    .tag(tab)
+        VStack(spacing: 0) {
+            TabView(selection: $selection) {
+                ForEach(VintageTab.allCases) { tab in
+                    tabContent(tab)
+                        .toolbar(.hidden, for: .tabBar)
+                        .tag(tab)
+                }
             }
+            .toolbar(.hidden, for: .tabBar)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            VintageTabBar(selection: $selection)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) { VintageTabBar(selection: $selection) }
+        .background(VintageTheme.background)
+
     }
 
     private var regularLayout: some View {

@@ -175,6 +175,8 @@ struct PrivateContentView: View {
         }
         .animation(animations && !reduceMotion ? .easeInOut(duration: 0.2) : nil, value: category)
         .animation(animations && !reduceMotion ? .easeInOut(duration: 0.15) : nil, value: query)
+        .onChange(of: category) { _ in VintageSoundManager.shared.play(.tap) }
+        .onChange(of: gameMax) { _ in VintageSoundManager.shared.play(.tap) }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(VintageTheme.background)
@@ -279,7 +281,7 @@ struct PrivateContentView: View {
         if item.isLocked {
             Button { store.requestUnlock(for: item) } label: {
                 fileRow(title: name, subtitle: language.text("patch.tap_to_unlock"), icon: "lock.fill")
-            }.buttonStyle(.plain)
+            }.buttonStyle(VintageNavigationStyle())
         } else {
             NavigationLink {
                 PatchProjectDetailView(store: store, projectID: item.id)
@@ -342,8 +344,7 @@ struct PrivateContentView: View {
         }
         .onChange(of: remoteOperation) { state in
             guard let state else { return }
-            if state.working { VintageVoiceManager.shared.speak(.processing) }
-            else {
+            if !state.working {
                 VintageResultFeedback.play(success: state != .failed, restored: state == .restored)
             }
         }
