@@ -14,7 +14,6 @@ enum VintageTheme {
 
 enum VintagePreference {
     static let snow = "vintage.ui.snow"
-    static let voice = "vintage.ui.voice"
     static let sound = "vintage.ui.sound"
     static let haptic = "vintage.ui.haptic"
     static let animation = "vintage.ui.animation"

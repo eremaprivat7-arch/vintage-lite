@@ -21,7 +21,7 @@ assert '.removeAllCachedResponses()' in screens
 assert 'removeItem' not in screens and 'DevicePatchService.apply' not in screens
 assert '1F1E6842-F57A-48E0-88B8-BFD7E91D0F85' in screens
 assert 'PatchProjectDetailView(store: store, projectID: guest.id)' in screens
-for clip in ['patch-on.m4a', 'patch-off.m4a']:
+for clip in ['patch-on.m4a', 'patch-off.m4a', 'button-tap.m4a']:
     assert (a / 'Sounds' / clip).stat().st_size > 1000
 assert project.count('/* Sounds in Resources */') == 2
 assert 'localOnly: true' in screens and 'expirationDate:' in screens
@@ -31,7 +31,7 @@ import sys, zipfile
 if len(sys.argv) > 1:
     with zipfile.ZipFile(sys.argv[1]) as ipa:
         names = ipa.namelist()
-        for clip in ['patch-on.m4a', 'patch-off.m4a']:
+        for clip in ['patch-on.m4a', 'patch-off.m4a', 'button-tap.m4a']:
             matches = [n for n in names if n.endswith('/Sounds/' + clip)]
             assert len(matches) == 1, clip
             assert ipa.read(matches[0]) == (a / 'Sounds' / clip).read_bytes(), clip

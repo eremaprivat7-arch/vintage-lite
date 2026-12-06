@@ -923,9 +923,6 @@ struct PatchProjectDetailView: View {
                     close: { actionAlert = nil })
             }
         }
-        .onChange(of: isWorking) { working in
-            if working { VintageVoiceManager.shared.speak(.processing) }
-        }
         .onChange(of: actionAlert?.id) { _ in
             guard let alert = actionAlert else { return }
             let success = alert.titleKey == "common.done"

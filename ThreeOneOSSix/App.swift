@@ -378,7 +378,6 @@ private struct AccessKeyView: View {
                     if license.busy { ProgressView("Проверяем лицензию…").tint(VintageTheme.accent) }
                     if !license.message.isEmpty {
                         Text(license.message).font(.subheadline).foregroundStyle(VintageTheme.failure)
-                        Link("Поддержка · @osinxff", destination: URL(string: "https://t.me/osinxff")!)
                     }
                     Button(action: validate) {
                         Text(license.busy ? "VERIFYING…" : "ACTIVATE").font(.headline.weight(.heavy)).tracking(1.5)
