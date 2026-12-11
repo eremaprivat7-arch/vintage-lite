@@ -34,7 +34,7 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
                 }
                 precondition(
                     (PatchPackageCodec.bundledDisplayName(for: summary.packageID) ?? decoded.project.name) == expected,
-                    "Incorrect bundled Boost display name"
+                    "Incorrect bundled Boost display name for \(url.lastPathComponent): expected [\(expected)], got [\(PatchPackageCodec.bundledDisplayName(for: summary.packageID) ?? decoded.project.name)]"
                 )
             }
             checked += 1
