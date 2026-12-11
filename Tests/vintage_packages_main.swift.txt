@@ -26,7 +26,7 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
                     "AIMHEAD VINTAGE (2).3105": "AIMHEAD VINTAGE",
                     "AIMNECK ANTENA VINTAGE.3105": "AIMNECK ANTENA VINTAGE",
                     "AIMNECK VINTAGE (3).3105": "AIMNECK VINTAGE",
-                    "AIMMAGIC VINTAGE L.3105": "MAGIC VINTAGE",
+                                       "AIMMAGIC VINTAGE L.3105": "AIMMAGIC VINTAGE L",
                     "RESET GUEST.3105": "RESET GUEST"
                 ]
                 guard let expected = requiredNames[url.lastPathComponent] else {
