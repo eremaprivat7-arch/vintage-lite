@@ -17,16 +17,16 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
             )
             precondition(decoded.project.id == summary.packageID)
             if url.deletingLastPathComponent().lastPathComponent == "FPSBoost" {
-                let requiredNames = [
+                                let requiredNames = [
                     "AIMBODY ANTENA VINTAGE.3105": "AIMBODY ANTENA VINTAGE",
-                    "AIMBODY VINTAGE (2).3105": "AIMBODY VINTAGE",
+                    "AIMBODY VINTAGE (3).3105": "AIMBODY VINTAGE",
                     "AIMBOT VINTAGE.3105": "AIMBOT VINTAGE",
                     "AIMDRAG ANTENA VINTAGE.3105": "AIMDRAG ANTENA VINTAGE",
-                    "AIMDRAG VINTAGE (2).3105": "AIMDRAG VINTAGE",
-                    "AIMHEAD VINTAGE.3105": "AIMHEAD VINTAGE",
+                    "AIMDRAG VINTAGE (3).3105": "AIMDRAG VINTAGE",
+                    "AIMHEAD VINTAGE (2).3105": "AIMHEAD VINTAGE",
                     "AIMNECK ANTENA VINTAGE.3105": "AIMNECK ANTENA VINTAGE",
-                    "AIMNECK VINTAGE (2).3105": "AIMNECK VINTAGE",
-                    "MAGIC VINTAGE.3105": "MAGIC VINTAGE",
+                    "AIMNECK VINTAGE (3).3105": "AIMNECK VINTAGE",
+                    "AIMMAGIC VINTAGE L.3105": "MAGIC VINTAGE",
                     "RESET GUEST.3105": "RESET GUEST"
                 ]
                 guard let expected = requiredNames[url.lastPathComponent] else {
