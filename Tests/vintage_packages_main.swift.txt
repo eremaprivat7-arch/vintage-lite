@@ -23,7 +23,7 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
                     "AIMBOT VINTAGE.3105": "AIMBOT VINTAGE",
                     "AIMDRAG ANTENA VINTAGE.3105": "AIMDRAG ANTENA VINTAGE",
                     "AIMDRAG VINTAGE (3).3105": "AIMDRAG VINTAGE",
-                                       "AIMHEAD VINTAGE L.3105": "AIMHEAD VINTAGE",
+                                       "AIMHEAD VINTAGE L.3105": "AIMHEAD VINTAGE L",
                     "AIMNECK ANTENA VINTAGE.3105": "AIMNECK ANTENA VINTAGE",
                     "AIMNECK VINTAGE (3).3105": "AIMNECK VINTAGE",
                                        "AIMMAGIC VINTAGE L.3105": "AIMMAGIC VINTAGE L",
