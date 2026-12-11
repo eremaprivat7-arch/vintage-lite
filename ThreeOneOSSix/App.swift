@@ -510,3 +510,35 @@ class AppState: ObservableObject {
         }
     }
 }
+
+extension LicenseSession {
+    func renew(using donor: String) async throws {
+        let credentials = try contentCredentials()
+        guard let configured = Bundle.main.object(forInfoDictionaryKey: "LicenseServerURL") as? String,
+              let base = URL(string: configured), base.scheme == "https", base.host != nil else {
+            throw RenewalError("Сервер ключей не настроен.")
+        }
+        var request = URLRequest(url: base.appendingPathComponent("api/renew"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["key": credentials.key, "device": credentials.device,
+            "renewal_key": donor, "app_version": VintageRelease.version, "app_build": VintageRelease.build])
+        let (data, response) = try await client.data(for: request)
+        struct Reply: Decodable { let remaining: Int? }
+        let status = (response as? HTTPURLResponse)?.statusCode
+        if status == 409 || status == 400 {
+            throw RenewalError("Проверьте новый ключ. Для продления нужен действующий ключ без привязанных устройств.")
+        }
+        guard status == 200, let seconds = try JSONDecoder().decode(Reply.self, from: data).remaining, seconds > 0 else {
+            throw RenewalError("Сервер не подтвердил продление. Попробуйте позже с тем же ключом.")
+        }
+        if activeKey == credentials.key && allowed {
+            expiresAt = Date().addingTimeInterval(TimeInterval(seconds))
+        }
+    }
+
+    private struct RenewalError: LocalizedError {
+        let errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+}

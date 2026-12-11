@@ -34,6 +34,7 @@ jobs:
           python3 Tests/check_winter_ui.py
           bash Tests/check_bundled_packages.sh
           bash Tests/run_patch_transaction_tests.sh
+          node --experimental-sqlite Tests/license_renewal.test.mjs
           node --experimental-sqlite Tests/private_content.test.mjs
           node --experimental-sqlite Tests/bonus_bot.test.mjs
           bash Tests/run_policy_tests.sh

@@ -1,3 +1,4 @@
+import {redeemDuration} from "./renew.js";
 import {privateContent,manageContent,boundedJSON,limitAdminLogin} from "./private-content.js";
 import { releaseIdentity, releaseBlocked, releaseList, saveRelease, recordRelease, updateNotice } from "./releases.js";
 import {report,reveal,issuedKey} from "./dashboard.js";
@@ -193,6 +194,23 @@ async function checkLicense(request, env) {
   return json({ valid: true, remaining: Math.max(1, license.expires - now) });
 }
 
+async function renewLicense(request, env) {
+  let body;
+  try { body = await readJson(request); }
+  catch { return errorResponse("invalid", 400); }
+  const identity = releaseIdentity(body.app_version, body.app_build);
+  if (!identity || !validUUID(body.device)) return errorResponse("invalid", 400);
+  if (await releaseBlocked(env, identity)) return json(updateNotice(), 503);
+  if ((await patchStarted(env)) !== null) return errorResponse("maintenance", 503);
+  const keys = [body.key, body.renewal_key];
+  if (!keys.every(k => typeof k === "string" && k.trim().length >= 16 && k.trim().length <= 96)) {
+    return errorResponse("invalid_renewal", 400);
+  }
+  const [target, source] = await Promise.all(keys.map(k => sha256(k.trim().toUpperCase())));
+  const receipt = await redeemDuration(env.DB, target, source, body.device.toLowerCase());
+  return receipt ? json(receipt) : errorResponse("invalid_renewal", 409);
+}
+
 async function adminLogin(request, env) {
   if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
     return errorResponse("server_setup", 503);
@@ -340,6 +358,7 @@ export default {
         return json({ maintenance: (await patchStarted(env)) !== null, update_required: false });
       }
       if (url.pathname.startsWith("/api/content/")) return await privateContent(request,env,url);
+      if (url.pathname === "/api/renew" && request.method === "POST") return await renewLicense(request, env);
       if (url.pathname === "/api/check" && request.method === "POST") return await checkLicense(request, env);
       if (url.pathname.startsWith("/admin/api/")) return await adminApi(request, env, url);
       if (url.pathname === "/" || url.pathname === "/admin") {

@@ -207,6 +207,7 @@ struct VintageCleanerView: View {
 struct VintageAccountView: View {
     @EnvironmentObject private var license: LicenseSession
     @Environment(\.scenePhase) private var phase
+    @State private var renewalOpen = false
     @State private var confirmCopy = false
     @State private var copied = false
     var body: some View {
@@ -225,6 +226,8 @@ struct VintageAccountView: View {
                                 }
                                 Text("До \(end.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(VintageTheme.secondary)
                             } else { Text("Уточняем срок ключа…").foregroundStyle(VintageTheme.secondary) }
+                            Button("Продлить ключ") { renewalOpen = true }
+                                .buttonStyle(VintageButton()).disabled(!license.allowed)
                             Divider()
                             Text("Ключ: •••• " + String(license.activeKey.suffix(4))).font(.subheadline.monospaced())
                         }
@@ -250,6 +253,7 @@ struct VintageAccountView: View {
                 }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             .background(VintageTheme.background).navigationTitle("ACCOUNT").navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $renewalOpen) { LicenseRenewalView(license: license) }
             .confirmationDialog("Скопировать полный ключ в буфер обмена?", isPresented: $confirmCopy, titleVisibility: .visible) {
                 Button("Скопировать") {
                     UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: license.activeKey]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
@@ -305,5 +309,49 @@ struct VintageSettingsView: View {
             .onChange(of: animations) { _ in VintageSoundManager.shared.play(.tap) }
             .sheet(isPresented: $showSystemSettings) { SettingsView() }
             .sheet(isPresented: $showLogs) { LogView() }
+    }
+}
+
+private struct LicenseRenewalView: View {
+    @ObservedObject var license: LicenseSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var key = ""
+    @State private var sending = false
+    @State private var feedback = ""
+    @State private var finished = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if finished {
+                    Label("Срок ключа продлён", systemImage: "checkmark.circle")
+                } else {
+                    Section {
+                        SecureField("Новый ключ", text: $key)
+                            .autocorrectionDisabled().textInputAutocapitalization(.never)
+                            .disabled(sending)
+                    } footer: {
+                        Text("Время нового ключа добавится к оставшемуся сроку. Использовать новый ключ для входа после этого нельзя.")
+                    }
+                    if !feedback.isEmpty { Text(feedback) }
+                    Button(sending ? "Продлеваем…" : "Продлить ключ") {
+                        sending = true
+                        feedback = ""
+                        Task {
+                            defer { sending = false }
+                            do {
+                                try await license.renew(using: key.trimmingCharacters(in: .whitespacesAndNewlines))
+                                key = ""
+                                finished = true
+                            } catch {
+                                feedback = error.localizedDescription
+                            }
+                        }
+                    }.disabled(sending || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .navigationTitle("Продлить ключ")
+            .toolbar { Button(finished ? "Готово" : "Закрыть") { dismiss() }.disabled(sending) }
+        }.interactiveDismissDisabled(sending)
     }
 }
