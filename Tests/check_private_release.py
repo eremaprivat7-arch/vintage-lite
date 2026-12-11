@@ -31,8 +31,8 @@ files = sorted(
     file for file in RESOURCES.rglob("*")
     if file.is_file() and file.suffix.lower() in (".3105", ".3106")
 )
-assert len(files) == 35, "Expected the uploaded 35-package catalog"
-assert Counter(file.parent.name for file in files) == {"FPS": 1, "FPSBoost": 15, "ModSkin": 19}
+assert len(files) == 30, "Expected the uploaded 30-package catalog"
+assert Counter(file.parent.name for file in files) == {"FPS": 1, "FPSBoost": 10, "ModSkin": 19}
 source_size = sum(file.stat().st_size for file in files)
 identities = set()
 source_hashes = {}
