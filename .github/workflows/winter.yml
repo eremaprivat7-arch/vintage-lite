@@ -1,0 +1,17 @@
+name: VintageLite Winter
+on:
+  push:
+    branches: ['ci/winter-only-*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VintageLite-Winter
+          path: dist/
+          if-no-files-found: error
