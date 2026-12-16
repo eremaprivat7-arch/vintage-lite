@@ -1,0 +1,34 @@
+name: Build VintageLite Winter Demo
+on:
+  workflow_dispatch:
+  push:
+    branches: ['winter-demo-test']
+    paths: ['WinterDemo/**', '.github/workflows/winter-demo.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build-demo:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build standalone demo
+        run: |
+          set -euo pipefail
+          xcodebuild -project WinterDemo/WinterDemo.xcodeproj -target WinterDemo \
+            -configuration Debug -sdk iphoneos ARCHS=arm64 \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/demo-products" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir -p "$RUNNER_TEMP/demo-package/Payload"
+          ditto "$RUNNER_TEMP/demo-products/WinterDemo.app" "$RUNNER_TEMP/demo-package/Payload/WinterDemo.app"
+          cd "$RUNNER_TEMP/demo-package"
+          zip -qr "$RUNNER_TEMP/VintageLite-Winter-Demo-unsigned.ipa" Payload
+          unzip -tq "$RUNNER_TEMP/VintageLite-Winter-Demo-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VintageLite-Winter-Demo-unsigned
+          path: ${{ runner.temp }}/VintageLite-Winter-Demo-unsigned.ipa
+          if-no-files-found: error
