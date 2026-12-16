@@ -6,6 +6,7 @@ import Foundation
 @main
 struct ThreeOneOSSixApp: App {
     @StateObject private var license = LicenseSession()
+    @State private var initialAccessCheck = true
     @StateObject private var appState = AppState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
@@ -16,7 +17,7 @@ struct ThreeOneOSSixApp: App {
     init() {
         setupLogCapture()
         SandboxAccess.prepare()
-        log("app: VintageLite 2.2.10 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        log("app: VintageLite \(VintageRelease.version) (\(VintageRelease.build)) launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
     private var language: AppLanguage {
@@ -26,10 +27,12 @@ struct ThreeOneOSSixApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-            if license.allowed {
+            if initialAccessCheck {
+                VintageSplashView()
+            } else if license.allowed {
                 ContentView()
                     .preferredColorScheme(.dark)
-                    .tint(.white)
+                    .tint(VintageTheme.accent)
                     .environmentObject(license)
                     .environmentObject(appState)
                     .environmentObject(patchDraftCoordinator)
@@ -55,14 +58,11 @@ struct ThreeOneOSSixApp: App {
                         }
                     }
                 } else if license.hasSavedKey {
-                    VStack(spacing: 16) {
-                        if license.busy || license.message.isEmpty {
-                            ProgressView("Проверяем доступ…")
-                        } else {
-                            Text(license.message)
-                            Button("Повторить проверку") { Task { await license.resume() } }
-                        }
-                    }
+                    VintageSplashView(
+                        message: license.message.isEmpty ? "Проверяем доступ…" : license.message,
+                        checking: license.busy || license.message.isEmpty,
+                        retry: { Task { await license.resume() } }
+                    )
                 } else {
                     AccessKeyView(license: license)
                 }
@@ -71,7 +71,11 @@ struct ThreeOneOSSixApp: App {
             .onOpenURL { url in
                 patchDraftCoordinator.presentImport(url)
             }
-            .task { await license.resume() }
+            .modifier(VintageExperienceModifier(license: license))
+            .task {
+                await license.resume()
+                initialAccessCheck = false
+            }
             .onChange(of: scenePhase) { phase in
                 if phase == .background { license.suspend() }
                 if phase == .active { Task { await license.resume() } }
@@ -311,18 +315,16 @@ private struct ReleaseBlockedView: View {
                 .scaledToFit()
                 .frame(width: 88, height: 88)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
-            Text(license.needsUpdate ? "Обнови VintageLite" : "Сейчас патч")
+            Text(license.needsUpdate ? "UPDATE REQUIRED" : "MAINTENANCE")
                 .font(.title.bold())
             Text(license.needsUpdate
                  ? "Для этой версии включён патч. Скачай новую версию в нашем Telegram-канале."
                  : "В приложении идут работы. Информация об обновлении — в нашем Telegram-канале.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            Link("Скачать новую версию · @VintageLiteStatus",
+            Link("DOWNLOAD UPDATE",
                  destination: URL(string: "https://t.me/VintageLiteStatus")!)
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
+                .buttonStyle(VintageButton())
             Button("Проверить снова") { Task { await license.resume() } }
                 .disabled(license.busy)
             Text("Версия \(VintageRelease.version) · сборка \(VintageRelease.build)")
@@ -331,72 +333,13 @@ private struct ReleaseBlockedView: View {
         .padding(28)
         .frame(maxWidth: 480)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.ignoresSafeArea())
+        .background(VintageTheme.background.ignoresSafeArea())
         .preferredColorScheme(.dark)
     }
 }
 
 struct LicenseAccountView: View {
-    @EnvironmentObject private var license: LicenseSession
-    @State private var copied = false
-    private let mint = Color(red: 0.40, green: 0.91, blue: 0.74)
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        Text("VINTAGE LITE").font(.title.bold())
-                        Spacer()
-                        Image(systemName: "bolt.fill").font(.title)
-                    }
-                    .foregroundStyle(.black).padding(22)
-                    .background(mint, in: RoundedRectangle(cornerRadius: 20))
-
-                    VStack(alignment: .leading, spacing: 18) {
-                        if let end = license.expiresAt {
-                            TimelineView(.periodic(from: .now, by: 1)) { tick in
-                                let seconds = max(0, Int(ceil(end.timeIntervalSince(tick.date))))
-                                VStack(alignment: .leading, spacing: 14) {
-                                    Label(seconds > 0 ? "Ключ активен" : "Срок истёк",
-                                          systemImage: "clock").font(.subheadline.bold())
-                                    Text(String(format: "%d д %02d:%02d:%02d", seconds / 86400,
-                                                seconds / 3600 % 24, seconds / 60 % 60, seconds % 60))
-                                        .font(.system(size: 38, weight: .bold, design: .rounded))
-                                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                                }.foregroundStyle(mint)
-                            }
-                            Divider()
-                            Text("Действует до").foregroundStyle(.secondary)
-                            Text(end.formatted(.dateTime.locale(Locale(identifier: "ru_RU"))
-                                .day().month(.wide).year().hour().minute()))
-                        } else {
-                            Text("Уточняем срок ключа…")
-                        }
-                        Divider()
-                        Text("Ключ на этом устройстве").foregroundStyle(.secondary)
-                        Text("•••• " + String(license.activeKey.suffix(4))).monospaced()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(20)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Бонус за ключ").font(.headline)
-                        Text("Скопируй ключ и отправь его боту в личном чате.")
-                            .foregroundStyle(.secondary)
-                        Button(copied ? "Ключ скопирован" : "Скопировать ключ") {
-                            UIPasteboard.general.string = license.activeKey
-                            copied = true
-                        }
-                        Link("Получить бонус", destination: URL(string: "https://t.me/vintagelite_bot")!)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(20)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
-                }.frame(maxWidth: 560).padding().frame(maxWidth: .infinity)
-            }
-            .navigationTitle("Аккаунт")
-        }
-    }
+    var body: some View { VintageAccountView() }
 }
 
 private struct AccessKeyView: View {
@@ -410,15 +353,10 @@ private struct AccessKeyView: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 26) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 42, weight: .black))
-                        .frame(width: 82, height: 82)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24))
-                        .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.2)))
-                        .accessibilityHidden(true)
+                    VintageLogo(size: 96)
                     VStack(spacing: 8) {
                         Text("VINTAGE LITE").font(.largeTitle.weight(.black)).tracking(2)
-                        Text("КЛЮЧ ДОСТУПА").font(.caption.weight(.bold)).tracking(3)
+                        Text("PREMIUM ACCESS").font(.caption.weight(.bold)).tracking(3)
                             .foregroundStyle(.secondary)
                     }
                     HStack {
@@ -437,11 +375,15 @@ private struct AccessKeyView: View {
                     .padding(.leading, 16).padding(.trailing, 4).padding(.vertical, 4)
                     .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)))
-                    if !license.message.isEmpty { Text(license.message).foregroundStyle(.red) }
+                    if license.busy { ProgressView("Проверяем лицензию…").tint(VintageTheme.accent) }
+                    if !license.message.isEmpty {
+                        Text(license.message).font(.subheadline).foregroundStyle(VintageTheme.failure)
+                        Link("Поддержка · @osinxff", destination: URL(string: "https://t.me/osinxff")!)
+                    }
                     Button(action: validate) {
-                        Text(license.busy ? "ПРОВЕРЯЕМ…" : "АКТИВИРОВАТЬ").font(.headline.weight(.heavy)).tracking(1.5)
+                        Text(license.busy ? "VERIFYING…" : "ACTIVATE").font(.headline.weight(.heavy)).tracking(1.5)
                             .frame(maxWidth: .infinity).padding(.vertical, 17)
-                            .foregroundStyle(.black).background(.white, in: RoundedRectangle(cornerRadius: 16))
+                            .foregroundStyle(.white).background(VintageTheme.accent.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
                     }
                 }
                 .disabled(license.busy)
@@ -449,8 +391,8 @@ private struct AccessKeyView: View {
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
         }
-        .background(Color.black.ignoresSafeArea())
-        .preferredColorScheme(.dark).tint(.white)
+        .background(VintageTheme.background.ignoresSafeArea())
+        .preferredColorScheme(.dark).tint(VintageTheme.accent)
     }
 
     private func validate() {
