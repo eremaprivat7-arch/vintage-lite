@@ -56,11 +56,11 @@ const manifestRequest=()=>request(winterManifest,{},lease.token);
 assert.equal((await call(await manifestRequest())).status,404,'theme staging feature defaults off');
 env.ENABLE_WINTER_DEMO_RESOURCES='1';
 assert.equal((await call(await request(winterManifest,{}))).status,401);
-assert.equal((await call(await request(winterFile,{name:'palette.json'}))).status,401);
+assert.equal((await call(await request(winterFile,{name:'VintageSky.jpg'}))).status,401);
 const winterManifestResponse=await worker.fetch(await manifestRequest(),env);
 assert.equal(winterManifestResponse.status,200);
 const winter=await winterManifestResponse.json();
-assert.deepEqual(winter.files.map(f=>f.name),['palette.json','copy.json']);
+assert.deepEqual(winter.files.map(f=>f.name),["VintageSky.jpg","VintageLogo.jpg","button-tap.m4a"]);
 for(const file of winter.files){
   const r=await worker.fetch(await request(winterFile,{name:file.name,version:winter.version},lease.token),env);
   assert.equal(r.status,200);
@@ -69,16 +69,16 @@ for(const file of winter.files){
   assert.equal(data.length,file.size);
   assert.equal(await hash(data),file.sha256);
 }
-assert.equal((await call(await request(winterFile,{name:'../palette.json',version:winter.version},lease.token))).status,404);
-assert.equal((await call(await request(winterFile,{name:'palette.json',version:'old'},lease.token))).status,409);
+assert.equal((await call(await request(winterFile,{name:'../VintageSky.jpg',version:winter.version},lease.token))).status,404);
+assert.equal((await call(await request(winterFile,{name:'VintageSky.jpg',version:'old'},lease.token))).status,409);
 base.exec('UPDATE licenses SET revoked=1 WHERE id=1');
 assert.equal((await call(await manifestRequest())).status,403);
-assert.equal((await call(await request(winterFile,{name:'palette.json',version:winter.version},lease.token))).status,403);
+assert.equal((await call(await request(winterFile,{name:'VintageSky.jpg',version:winter.version},lease.token))).status,403);
 base.exec('UPDATE licenses SET revoked=0 WHERE id=1');
 const oldExpiry=content.prepare('SELECT expires FROM pc_sessions').get().expires;
 content.prepare('UPDATE pc_sessions SET expires=?').run(stamp()-1);
 assert.equal((await call(await manifestRequest())).status,401);
-assert.equal((await call(await request(winterFile,{name:'palette.json',version:winter.version},lease.token))).status,401);
+assert.equal((await call(await request(winterFile,{name:'VintageSky.jpg',version:winter.version},lease.token))).status,401);
 content.prepare('UPDATE pc_sessions SET expires=?').run(oldExpiry);
 console.log('PASS Winter theme settings: opt-in, protected manifest and files, SHA-256, stale version, revoked license and expired lease');
 

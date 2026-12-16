@@ -1,6 +1,22 @@
 import CryptoKit
 import Foundation
 import SwiftUI
+import UIKit
+
+enum WinterAssets {
+    static func file(_ name: String) -> URL? {
+        guard ["VintageLogo.jpg","VintageSky.jpg","button-tap.m4a"].contains(name),
+              let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        let dir = base.appendingPathComponent("VintageLite/WinterResources")
+        guard let data = try? Data(contentsOf: dir.appendingPathComponent("installed.json")),
+              let id = try? JSONDecoder().decode(String.self, from: data),
+              id.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { return nil }
+        return dir.appendingPathComponent(id).appendingPathComponent(name)
+    }
+    static func image(_ name: String) -> UIImage? {
+        file(name).flatMap { UIImage(contentsOfFile: $0.path) }
+    }
+}
 
 private struct WinterManifest: Codable, Equatable {
     struct Entry: Codable, Equatable {
@@ -14,7 +30,7 @@ private struct WinterManifest: Codable, Equatable {
 
     func validate() throws {
         let names = files.map(\.name)
-        guard names.count == 2, Set(names) == Set(["palette.json", "copy.json"]),
+        guard names.count == 3, Set(names) == Set(["VintageSky.jpg","VintageLogo.jpg","button-tap.m4a"]),
               Self.isDigest(version),
               files.allSatisfy({ (1...65536).contains($0.size) && Self.isDigest($0.sha256) }) else {
             throw WinterResourceError.invalidManifest
@@ -100,17 +116,17 @@ private actor WinterResourceStore {
 struct WinterResourceInstaller: View {
     let hasVerifiedLicense: Bool
     let activate: (String) async throws -> Void
-    let request: (String, [String: String]) async throws -> Data
+    let request: (String, [String: String]) async throws -> (Data, Bool)
     let onContinue: () -> Void
     @State private var key = ""
     @State private var manifest: WinterManifest?
     @State private var stage = Stage.notInstalled
-    @State private var progress = 0.0
+    @State private var progress: Double?
     @State private var error: String?
     @State private var store = WinterResourceStore()
 
     init(hasVerifiedLicense: Bool, activate: @escaping (String) async throws -> Void,
-         request: @escaping (String, [String: String]) async throws -> Data,
+         request: @escaping (String, [String: String]) async throws -> (Data, Bool),
          onContinue: @escaping () -> Void) {
         self.hasVerifiedLicense = hasVerifiedLicense
         self.activate = activate
@@ -140,12 +156,17 @@ struct WinterResourceInstaller: View {
                 case .checking:
                     ProgressView("Checking License…")
                 case .offered:
+                    Text("Not Installed").foregroundStyle(.secondary)
                     Button(error == nil ? "Download Files" : "Retry") { Task { await download() } }
                 case .downloading:
-                    ProgressView("Downloading…", value: progress)
+                    if let progress { ProgressView("Downloading…", value: progress) }
+                    else { ProgressView("Downloading…") }
                 case .installing:
                     ProgressView("Installing…")
                 case .ready:
+                    if let sky = WinterAssets.image("VintageSky.jpg") {
+                        Image(uiImage: sky).resizable().scaledToFill().frame(height: 116).clipped().cornerRadius(16)
+                    }
                     Text("Ready")
                     Button("Continue", action: onContinue)
                 }
@@ -179,7 +200,7 @@ struct WinterResourceInstaller: View {
     }
 
     private func fetchManifest() async throws -> WinterManifest {
-        let data = try await request("manifest", [:])
+        let (data, _) = try await request("manifest", [:])
         let received = try JSONDecoder().decode(WinterManifest.self, from: data)
         try received.validate()
         return received
@@ -211,7 +232,7 @@ struct WinterResourceInstaller: View {
         guard stage == .offered, manifest != nil else { return }
         stage = .downloading
         error = nil
-        progress = 0
+        progress = nil
         do {
             let current = try await fetchManifest()
             manifest = current
@@ -220,11 +241,11 @@ struct WinterResourceInstaller: View {
             var payloads: [String: Data] = [:]
             for entry in current.files {
                 try Task.checkCancellation()
-                let data = try await request("file", ["name": entry.name, "version": current.version])
+                let (data, known) = try await request("file", ["name": entry.name, "version": current.version])
                 guard data.count == entry.size else { throw WinterResourceError.damagedResource }
                 payloads[entry.name] = data
                 received += data.count
-                progress = Double(received) / Double(total)
+                progress = known ? Double(received) / Double(total) : nil
             }
             stage = .installing
             try await store.install(current, payloads: payloads)

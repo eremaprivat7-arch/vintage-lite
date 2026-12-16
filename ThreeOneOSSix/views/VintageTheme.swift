@@ -60,6 +60,9 @@ struct VintageLogo: View {
     var size: CGFloat = 70
     var body: some View {
         ZStack {
+            if let logo = WinterAssets.image("VintageLogo.jpg") {
+                Image(uiImage: logo).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: size * 0.2))
+            } else {
             Path { p in
                 p.move(to: CGPoint(x: size * 0.08, y: size * 0.17))
                 p.addLine(to: CGPoint(x: size * 0.35, y: size * 0.27))
@@ -71,6 +74,7 @@ struct VintageLogo: View {
             }.fill(LinearGradient(colors: [.white, Color(red: 0.58, green: 0.56, blue: 0.74), .white], startPoint: .topLeading, endPoint: .bottomTrailing))
             Ellipse().stroke(.white.opacity(0.8), lineWidth: 1)
                 .frame(width: size * 1.12, height: size * 0.27).rotationEffect(.degrees(-24))
+            }
         }.frame(width: size, height: size)
             .shadow(color: VintageTheme.accent.opacity(0.32), radius: 18)
             .accessibilityLabel("VintageLite")

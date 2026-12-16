@@ -13,16 +13,16 @@ info = plistlib.loads((APP / "Info.plist").read_bytes())
 project = (ROOT / "ThreeOneOSSix.xcodeproj/project.pbxproj").read_text()
 assert info["CFBundleIdentifier"] == "com.apple.mobile.MobileHouseArrest"
 assert info["CFBundleDisplayName"] == "VintageLite"
-assert info["LicenseServerURL"] == "https://vintage-lite-license.vintage-lite-keys.workers.dev"
+assert info["LicenseServerURL"] == "https://vintage-lite-winter-235.amirerom9.workers.dev"
 assert info["RemotePatchCatalogEnabled"] is False
-assert info["CFBundleShortVersionString"] == "2.3.4"
-assert info["CFBundleVersion"] == "34"
+assert info["CFBundleShortVersionString"] == "2.3.5"
+assert info["CFBundleVersion"] == "35"
 assert info["UIFileSharingEnabled"] is False
 assert info["LSSupportsOpeningDocumentsInPlace"] is False
 assert 'path = "../ThreeOneOSFive/Patches"' in project
 assert "F37A0001 /* Patches in Resources */" in project
-assert "MARKETING_VERSION = 2.3.4;" in project
-assert "CURRENT_PROJECT_VERSION = 34;" in project
+assert "MARKETING_VERSION = 2.3.5;" in project
+assert "CURRENT_PROJECT_VERSION = 35;" in project
 assert project.count("INFOPLIST_KEY_CFBundleDisplayName = VintageLite;") == 2
 entitlements = plistlib.loads((APP / "ThreeOneOSSix.entitlements").read_bytes())
 assert entitlements["com.apple.security.application-groups"]
@@ -62,7 +62,7 @@ assert "struct PatchProjectDetailView" in screen
 assert "guard await license.checkForApply()" in screen
 assert "DevicePatchService.apply(project: project," in screen
 assert "DevicePatchService.restore" in screen
-assert (APP / "Assets.xcassets/VintageSky.imageset/sky.jpg").is_file()
+assert not (APP / "Assets.xcassets/VintageSky.imageset/sky.jpg").is_file()
 schema = (ROOT / "license-server/private-content/schema.sql").read_text().lower()
 assert not any(word in schema for word in ("drop ", "truncate ", "delete from licenses", "update licenses"))
 print(f"PASS complete target, licensing identity, Apply/Restore entry points and {len(files)} bundled packages")

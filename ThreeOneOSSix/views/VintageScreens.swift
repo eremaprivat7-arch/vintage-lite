@@ -237,11 +237,6 @@ struct VintageAccountView: View {
                             LabeledContent("Устройство", value: AppInfo.displayMachineName)
                             LabeledContent("iOS", value: AppInfo.osVersion)
                             LabeledContent("VintageLite", value: "\(VintageRelease.version) (\(VintageRelease.build))")
-                        if Bundle.main.object(forInfoDictionaryKey: "EnableWinterDemoResources") as? Bool == true {
-                            Button { repeatResourceSetup = true } label: {
-                                Label("Winter Resources", systemImage: "snowflake")
-                            }
-                        }
                             LabeledContent("Проверка сервера", value: license.busy ? "Выполняется" : (license.allowed ? "Доступ подтверждён" : "Нет подтверждения"))
                         }.font(.subheadline)
                     }

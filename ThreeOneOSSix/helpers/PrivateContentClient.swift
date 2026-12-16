@@ -139,16 +139,9 @@ actor PrivateContentClient {
               base.path.isEmpty || base.path == "/" else {
             throw PrivateContentError(code: "content_setup")
         }
-        if host == "vintage-lite-license.vintage-lite-keys.workers.dev" {
+        if host == "vintage-lite-winter-235.amirerom9.workers.dev" {
             return base.appendingPathComponent(path)
         }
-        #if DEBUG
-        if Bundle.main.object(forInfoDictionaryKey: "EnableWinterDemoResources") as? Bool == true,
-           path == "api/content/session" || path == "api/content/winter-demo/manifest" ||
-           path == "api/content/winter-demo/file" {
-            return base.appendingPathComponent(path)
-        }
-        #endif
         throw PrivateContentError(code: "content_setup")
     }
 
@@ -225,13 +218,13 @@ actor PrivateContentClient {
     }
 
     func winterDemoResource(_ resource: String, body: [String: String],
-                            credentials: PrivateContentCredentials) async throws -> Data {
+                            credentials: PrivateContentCredentials) async throws -> (Data, Bool) {
         guard resource == "manifest" || resource == "file" else {
             throw PrivateContentError(code: "invalid")
         }
-        let (data, _) = try await authorized("api/content/winter-demo/" + resource,
+        let (data, response) = try await authorized("api/content/winter-demo/" + resource,
                                              body: body, credentials: credentials)
-        return data
+        return (data, response.expectedContentLength >= 0)
     }
 
     func catalog(_ credentials: PrivateContentCredentials) async throws -> [PrivateContentAsset] {

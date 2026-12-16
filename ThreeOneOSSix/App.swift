@@ -6,6 +6,7 @@ import Foundation
 @main
 struct ThreeOneOSSixApp: App {
     @StateObject private var license = LicenseSession()
+    @State private var winterReady = false
     @State private var initialAccessCheck = true
     @StateObject private var appState = AppState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
@@ -29,6 +30,26 @@ struct ThreeOneOSSixApp: App {
             Group {
             if initialAccessCheck {
                 VintageSplashView()
+            } else if license.allowed && !winterReady {
+                WinterResourceInstaller(
+                    hasVerifiedLicense: license.allowed,
+                    activate: { key in
+                        guard await license.verify(key) else {
+                            throw PrivateContentError(code: "license_denied")
+                        }
+                    },
+                    request: { route, body in
+                        let credentials = try license.contentCredentials()
+                        return try await PrivateContentClient.shared.winterDemoResource(
+                            route, body: body, credentials: credentials
+                        )
+                    },
+                    onContinue: { winterReady = true }
+                )
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(VintageTheme.background.ignoresSafeArea())
+                .preferredColorScheme(.dark)
             } else if license.allowed {
                 ContentView()
                     .preferredColorScheme(.dark)
@@ -67,6 +88,9 @@ struct ThreeOneOSSixApp: App {
                     AccessKeyView(license: license)
                 }
             }
+            }
+            .onChange(of: license.allowed) { allowed in
+                if !allowed { winterReady = false }
             }
             .onOpenURL { url in
                 patchDraftCoordinator.presentImport(url)
@@ -310,9 +334,7 @@ private struct ReleaseBlockedView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Image("VintageLogo")
-                .resizable()
-                .scaledToFit()
+            VintageLogo(size: 88)
                 .frame(width: 88, height: 88)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
             Text(license.needsUpdate ? "UPDATE REQUIRED" : "MAINTENANCE")
@@ -361,8 +383,8 @@ private struct AccessKeyView: View {
                     }
                     HStack {
                         Group {
-                            if revealKey { TextField("Введи ключ", text: $key) }
-                            else { SecureField("Введи ключ", text: $key) }
+                            if revealKey { TextField("Enter License Key", text: $key) }
+                            else { SecureField("Enter License Key", text: $key) }
                         }
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -380,7 +402,7 @@ private struct AccessKeyView: View {
                         Text(license.message).font(.subheadline).foregroundStyle(VintageTheme.failure)
                     }
                     Button(action: validate) {
-                        Text(license.busy ? "VERIFYING…" : "ACTIVATE").font(.headline.weight(.heavy)).tracking(1.5)
+                        Text(license.busy ? "VERIFYING…" : "Activate").font(.headline.weight(.heavy)).tracking(1.5)
                             .frame(maxWidth: .infinity).padding(.vertical, 17)
                             .foregroundStyle(.white).background(VintageTheme.accent.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
                     }
