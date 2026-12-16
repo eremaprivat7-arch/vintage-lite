@@ -134,11 +134,22 @@ actor PrivateContentClient {
     private func endpoint(_ path: String) throws -> URL {
         guard let value = Bundle.main.object(forInfoDictionaryKey: "LicenseServerURL") as? String,
               let base = URL(string: value), base.scheme == "https",
-              base.host == "vintage-lite-license.vintage-lite-keys.workers.dev",
-              base.user == nil, base.password == nil, base.query == nil, base.fragment == nil else {
+              let host = base.host, base.user == nil, base.password == nil,
+              base.query == nil, base.fragment == nil, base.port == nil,
+              base.path.isEmpty || base.path == "/" else {
             throw PrivateContentError(code: "content_setup")
         }
-        return base.appendingPathComponent(path)
+        if host == "vintage-lite-license.vintage-lite-keys.workers.dev" {
+            return base.appendingPathComponent(path)
+        }
+        #if DEBUG
+        if Bundle.main.object(forInfoDictionaryKey: "EnableWinterDemoResources") as? Bool == true,
+           path == "api/content/session" || path == "api/content/winter-demo/manifest" ||
+           path == "api/content/winter-demo/file" {
+            return base.appendingPathComponent(path)
+        }
+        #endif
+        throw PrivateContentError(code: "content_setup")
     }
 
     private func send(_ path: String, body: [String: String], token: String) async throws -> (Data, HTTPURLResponse) {
@@ -211,6 +222,16 @@ actor PrivateContentClient {
             throw failure
         }
         throw PrivateContentError(code: "network")
+    }
+
+    func winterDemoResource(_ resource: String, body: [String: String],
+                            credentials: PrivateContentCredentials) async throws -> Data {
+        guard resource == "manifest" || resource == "file" else {
+            throw PrivateContentError(code: "invalid")
+        }
+        let (data, _) = try await authorized("api/content/winter-demo/" + resource,
+                                             body: body, credentials: credentials)
+        return data
     }
 
     func catalog(_ credentials: PrivateContentCredentials) async throws -> [PrivateContentAsset] {

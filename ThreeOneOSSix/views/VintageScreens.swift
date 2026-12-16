@@ -237,6 +237,11 @@ struct VintageAccountView: View {
                             LabeledContent("Устройство", value: AppInfo.displayMachineName)
                             LabeledContent("iOS", value: AppInfo.osVersion)
                             LabeledContent("VintageLite", value: "\(VintageRelease.version) (\(VintageRelease.build))")
+                        if Bundle.main.object(forInfoDictionaryKey: "EnableWinterDemoResources") as? Bool == true {
+                            Button { repeatResourceSetup = true } label: {
+                                Label("Winter Resources", systemImage: "snowflake")
+                            }
+                        }
                             LabeledContent("Проверка сервера", value: license.busy ? "Выполняется" : (license.allowed ? "Доступ подтверждён" : "Нет подтверждения"))
                         }.font(.subheadline)
                     }
@@ -270,6 +275,9 @@ struct VintageAccountView: View {
 }
 
 struct VintageSettingsView: View {
+    @EnvironmentObject private var license: LicenseSession
+    @State private var repeatResourceSetup = false
+
     @State private var showSystemSettings = false
     @State private var showLogs = false
     @AppStorage(VintagePreference.snow) private var snow = true
@@ -295,6 +303,11 @@ struct VintageSettingsView: View {
                 VintageCard {
                     VStack(alignment: .leading, spacing: 20) {
                         LabeledContent("VintageLite", value: "\(VintageRelease.version) (\(VintageRelease.build))")
+                        if Bundle.main.object(forInfoDictionaryKey: "EnableWinterDemoResources") as? Bool == true {
+                            Button { repeatResourceSetup = true } label: {
+                                Label("Winter Resources", systemImage: "snowflake")
+                            }
+                        }
                         Button { showSystemSettings = true } label: { Label("Системные настройки и сведения", systemImage: "slider.horizontal.3") }
                         Button { showLogs = true } label: { Label("Журнал приложения", systemImage: "terminal") }
                         Link("Поддержка · @osinxff", destination: URL(string: "https://t.me/osinxff")!)
@@ -309,6 +322,26 @@ struct VintageSettingsView: View {
             .onChange(of: animations) { _ in VintageSoundManager.shared.play(.tap) }
             .sheet(isPresented: $showSystemSettings) { SettingsView() }
             .sheet(isPresented: $showLogs) { LogView() }
+            .sheet(isPresented: $repeatResourceSetup) {
+                WinterResourceInstaller(
+                    hasVerifiedLicense: license.allowed,
+                    activate: { key in
+                        guard await license.verify(key) else {
+                            throw PrivateContentError(code: "license_denied")
+                        }
+                    },
+                    request: { route, body in
+                        let credentials = try license.contentCredentials()
+                        return try await PrivateContentClient.shared.winterDemoResource(
+                            route, body: body, credentials: credentials
+                        )
+                    },
+                    onContinue: { repeatResourceSetup = false }
+                )
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(VintageTheme.background.ignoresSafeArea())
+            }
     }
 }
 

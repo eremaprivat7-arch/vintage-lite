@@ -1,5 +1,6 @@
 // Private payload delivery. All writes use CONTENT_DB; licensing DB is read-only here.
 import {releaseIdentity,releaseBlocked} from './releases.js';
+import {winterDemoResources} from './winter-demo-resources.js';
 const enc=new TextEncoder(), PART=262144, MAX=8*1024*1024;
 const uid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const hash=v=>crypto.subtle.digest('SHA-256',typeof v==='string'?enc.encode(v):v).then(v=>hex(v));
@@ -146,6 +147,10 @@ export async function privateContent(request,env,url){
     const {raw,value}=await boundedJSON(request);
     const s=await authorize(request,env,raw);
     await limit(env,'read:'+s.license+':'+s.device,90);
+    if (url.pathname === '/api/content/winter-demo/manifest' || url.pathname === '/api/content/winter-demo/file') {
+      if (env.ENABLE_WINTER_DEMO_RESOURCES !== '1') return json({error:'not_found'},404);
+      return await winterDemoResources(url.pathname, value);
+    }
     if(url.pathname==='/api/content/catalog'){
       const assets=await env.CONTENT_DB.prepare('SELECT a.id,a.title,a.category,a.package_id,a.size,a.revision FROM pc_heads h JOIN pc_assets a ON a.id=h.id AND a.revision=h.revision WHERE h.enabled=1 ORDER BY a.category,a.title LIMIT 300').all();
       return json({assets:assets.results||[],server_time:now()});
