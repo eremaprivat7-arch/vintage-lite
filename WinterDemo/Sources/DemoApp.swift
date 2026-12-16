@@ -58,6 +58,7 @@ struct VintageWinterDemoApp: App {
                     } else {
                         WinterResourceInstaller(
                             hasVerifiedLicense: false,
+                            loadSavedKey: { try await PrivateContentClient.shared.savedLicenseKey() },
                             activate: { key in
                                 guard let device = UIDevice.current.identifierForVendor else {
                                     throw PrivateContentError(code: "device_denied")

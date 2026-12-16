@@ -96,6 +96,27 @@ actor PrivateContentClient {
         }
     }
 
+    func savedLicenseKey() throws -> String? {
+        guard let data = try keyData("license") else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func rememberLicenseKey(_ key: String) throws {
+        let data = Data(key.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "VintageLite.winter-demo.v1",
+            kSecAttrAccount as String: "license"
+        ]
+        let values = [kSecValueData as String: data]
+        let result = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+        if result == errSecItemNotFound {
+            try saveKey(data, name: "license")
+        } else if result != errSecSuccess {
+            throw PrivateContentError(code: "secure_enclave")
+        }
+    }
+
     private func keys() throws -> (ContentSigningKey, ContentAgreementKey) {
         if let signingKey, let agreementKey { return (signingKey, agreementKey) }
 #if targetEnvironment(simulator)
@@ -145,6 +166,7 @@ actor PrivateContentClient {
               (try? JSONDecoder().decode(Activation.self, from: data).valid) == true else {
             throw error(data)
         }
+        try rememberLicenseKey(credentials.key)
     }
 
     private func send(_ path: String, body: [String: String], token: String) async throws -> (Data, HTTPURLResponse) {

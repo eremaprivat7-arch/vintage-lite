@@ -99,6 +99,7 @@ private actor WinterResourceStore {
 @MainActor
 struct WinterResourceInstaller: View {
     let hasVerifiedLicense: Bool
+    let loadSavedKey: (() async throws -> String?)?
     let activate: (String) async throws -> Void
     let request: (String, [String: String]) async throws -> Data
     let onContinue: () -> Void
@@ -109,10 +110,12 @@ struct WinterResourceInstaller: View {
     @State private var error: String?
     @State private var store = WinterResourceStore()
 
-    init(hasVerifiedLicense: Bool, activate: @escaping (String) async throws -> Void,
+    init(hasVerifiedLicense: Bool, loadSavedKey: (() async throws -> String?)? = nil,
+         activate: @escaping (String) async throws -> Void,
          request: @escaping (String, [String: String]) async throws -> Data,
          onContinue: @escaping () -> Void) {
         self.hasVerifiedLicense = hasVerifiedLicense
+        self.loadSavedKey = loadSavedKey
         self.activate = activate
         self.request = request
         self.onContinue = onContinue
@@ -156,8 +159,18 @@ struct WinterResourceInstaller: View {
             .buttonStyle(VintageButton())
         }
         .task {
-            if hasVerifiedLicense, stage == .notInstalled {
+            guard stage == .notInstalled else { return }
+            if hasVerifiedLicense {
                 await verify(useExistingLicense: true)
+            } else if let loadSavedKey {
+                do {
+                    if let saved = try await loadSavedKey(), stage == .notInstalled, key.isEmpty {
+                        key = saved
+                        await verify()
+                    }
+                } catch {
+                    self.error = "The saved key could not be opened. Enter it again."
+                }
             }
         }
     }
