@@ -325,10 +325,10 @@ struct VintageSettingsView: View {
                             throw PrivateContentError(code: "license_denied")
                         }
                     },
-                    request: { route, body in
+                    request: { route, body, progress in
                         let credentials = try license.contentCredentials()
                         return try await PrivateContentClient.shared.winterDemoResource(
-                            route, body: body, credentials: credentials
+                            route, body: body, credentials: credentials, progress: progress
                         )
                     },
                     onContinue: { repeatResourceSetup = false }

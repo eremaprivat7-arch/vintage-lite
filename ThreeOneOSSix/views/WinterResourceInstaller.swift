@@ -116,7 +116,7 @@ private actor WinterResourceStore {
 struct WinterResourceInstaller: View {
     let hasVerifiedLicense: Bool
     let activate: (String) async throws -> Void
-    let request: (String, [String: String]) async throws -> (Data, Bool)
+    let request: (String, [String: String], WinterProgress?) async throws -> (Data, Bool)
     let onContinue: () -> Void
     @State private var key = ""
     @State private var manifest: WinterManifest?
@@ -126,7 +126,7 @@ struct WinterResourceInstaller: View {
     @State private var store = WinterResourceStore()
 
     init(hasVerifiedLicense: Bool, activate: @escaping (String) async throws -> Void,
-         request: @escaping (String, [String: String]) async throws -> (Data, Bool),
+         request: @escaping (String, [String: String], WinterProgress?) async throws -> (Data, Bool),
          onContinue: @escaping () -> Void) {
         self.hasVerifiedLicense = hasVerifiedLicense
         self.activate = activate
@@ -200,7 +200,7 @@ struct WinterResourceInstaller: View {
     }
 
     private func fetchManifest() async throws -> WinterManifest {
-        let (data, _) = try await request("manifest", [:])
+        let (data, _) = try await request("manifest", [:], nil)
         let received = try JSONDecoder().decode(WinterManifest.self, from: data)
         try received.validate()
         return received
@@ -241,7 +241,10 @@ struct WinterResourceInstaller: View {
             var payloads: [String: Data] = [:]
             for entry in current.files {
                 try Task.checkCancellation()
-                let (data, known) = try await request("file", ["name": entry.name, "version": current.version])
+                let offset = received
+                let (data, known) = try await request("file", ["name": entry.name, "version": current.version], { bytes in
+                    self.progress = bytes.map { Double(offset + min($0, entry.size)) / Double(total) }
+                })
                 guard data.count == entry.size else { throw WinterResourceError.damagedResource }
                 payloads[entry.name] = data
                 received += data.count

@@ -50,6 +50,8 @@ private typealias ContentAgreementKey = SecureEnclave.P256.KeyAgreement.PrivateK
 #endif
 
 /// Hardware key handles stay in a device-only Keychain. Payloads are never cached to disk.
+typealias WinterProgress = @MainActor @Sendable (Int?) -> Void
+
 actor PrivateContentClient {
     static let shared = PrivateContentClient()
     private struct Lease { let token: String; let expires: Int; let identity: String }
@@ -145,7 +147,7 @@ actor PrivateContentClient {
         throw PrivateContentError(code: "content_setup")
     }
 
-    private func send(_ path: String, body: [String: String], token: String) async throws -> (Data, HTTPURLResponse) {
+    private func send(_ path: String, body: [String: String], token: String, progress: WinterProgress? = nil) async throws -> (Data, HTTPURLResponse) {
         let url = try endpoint(path)
         let data = try JSONEncoder().encode(body)
         let stamp = String(Int(Date().timeIntervalSince1970) + clockOffset)
@@ -162,6 +164,19 @@ actor PrivateContentClient {
         request.setValue(stamp, forHTTPHeaderField: "X-VL-Time")
         request.setValue(signature.base64EncodedString(), forHTTPHeaderField: "X-VL-Signature")
         if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if let progress {
+            let (stream, response) = try await session.bytes(for: request)
+            guard let http = response as? HTTPURLResponse else { throw PrivateContentError(code: "network") }
+            let known = http.expectedContentLength > 0 && http.statusCode == 200
+            await progress(known ? 0 : nil)
+            var buffer = Data()
+            for try await byte in stream {
+                guard buffer.count < 65536 else { throw PrivateContentError(code: "integrity") }
+                buffer.append(byte)
+                if known && buffer.count % 4096 == 0 { await progress(buffer.count) }
+            }
+            return (buffer, http)
+        }
         let (received, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, received.count <= 8 * 1024 * 1024 else {
             throw PrivateContentError(code: "integrity")
@@ -204,10 +219,10 @@ actor PrivateContentClient {
         throw PrivateContentError(code: "network")
     }
 
-    private func authorized(_ path: String, body: [String: String], credentials: PrivateContentCredentials) async throws -> (Data, HTTPURLResponse) {
+    private func authorized(_ path: String, body: [String: String], credentials: PrivateContentCredentials, progress: WinterProgress? = nil) async throws -> (Data, HTTPURLResponse) {
         for attempt in 0...1 {
             let token = try await access(credentials)
-            let result = try await send(path, body: body, token: token)
+            let result = try await send(path, body: body, token: token, progress: progress)
             if result.1.statusCode == 200 { return result }
             let failure = error(result.0)
             if result.1.statusCode == 401, attempt == 0 { lease = nil; continue }
@@ -218,13 +233,13 @@ actor PrivateContentClient {
     }
 
     func winterDemoResource(_ resource: String, body: [String: String],
-                            credentials: PrivateContentCredentials) async throws -> (Data, Bool) {
+                            credentials: PrivateContentCredentials, progress: WinterProgress?) async throws -> (Data, Bool) {
         guard resource == "manifest" || resource == "file" else {
             throw PrivateContentError(code: "invalid")
         }
         let (data, response) = try await authorized("api/content/winter-demo/" + resource,
-                                             body: body, credentials: credentials)
-        return (data, response.expectedContentLength >= 0)
+                                             body: body, credentials: credentials, progress: progress)
+        return (data, response.expectedContentLength > 0)
     }
 
     func catalog(_ credentials: PrivateContentCredentials) async throws -> [PrivateContentAsset] {
