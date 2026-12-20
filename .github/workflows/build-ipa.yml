@@ -138,7 +138,7 @@ jobs:
             gh release upload "$TAG" "$IPA_NAME" "$IPA_NAME.sha256" --clobber
           else
             gh release create "$TAG" --draft --target "$actual" --title "VintageLite ${TAG#v}" \
-              --notes "VintageLite РґР»СЏ iPhone. РџРѕР»РЅС‹Р№ РёРЅС‚РµСЂС„РµР№СЃ Home / Patches / РђРєРєР°СѓРЅС‚, Apply Patch, РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёРµ РѕСЂРёРіРёРЅР°Р»РѕРІ, РІС…РѕРґ РїРѕ РєР»СЋС‡Сѓ Рё $PACKAGE_COUNT РІСЃС‚СЂРѕРµРЅРЅС‹С… РїР°С‚С‡РµР№. Р”Р»СЏ СѓСЃС‚Р°РЅРѕРІРєРё РїРѕРґРїРёС€РёС‚Рµ IPA РїСЂРѕС„РёР»РµРј СЃ РІРѕР·РјРѕР¶РЅРѕСЃС‚СЏРјРё РёСЃС…РѕРґРЅРѕРіРѕ РїСЂРѕРµРєС‚Р°." \
+              --notes "VintageLite для iPhone. Полный интерфейс Home / Patches / Аккаунт, Apply Patch, восстановление оригиналов, вход по ключу и $PACKAGE_COUNT встроенных патчей. Для установки подпишите IPA профилем с возможностями исходного проекта." \
               "$IPA_NAME" "$IPA_NAME.sha256"
           fi
           gh release edit "$TAG" --draft=false
