@@ -107,6 +107,7 @@ base.exec("INSERT INTO app_releases(version,build,blocked) VALUES('2.1.0','10',1
 assert.equal((await call(await request('/api/content/package',{id:asset},lease.token))).status,503,'release block enforced');
 base.exec("DELETE FROM app_releases WHERE version='2.1.0'");
 assert.equal(snapshot(),original,'existing licenses, bindings, expiry and balances unchanged');
+base.exec(readFileSync(new URL('../license-server/migrations/0013_release_seal.sql',import.meta.url),'utf8'));
 const rawEnv={...env,DB:binding(base),ADMIN_PASSWORD:'only-for-tests',SESSION_SECRET:'test-secret-that-is-longer-than-thirty-two-characters'};
 const statusFor=async(version,build)=>worker.fetch(
   new Request('https://example.test/api/status?'+new URLSearchParams({app_version:version,app_build:build})),rawEnv);

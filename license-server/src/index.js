@@ -1,3 +1,4 @@
+import { mintToken, TOKEN_APP, TOKEN_VERSION, TOKEN_TTL } from "./seal.js";
 import {redeemDuration} from "./renew.js";
 import {privateContent,manageContent,boundedJSON,limitAdminLogin} from "./private-content.js";
 import { releaseIdentity, releaseBlocked, releaseList, saveRelease, recordRelease, updateNotice } from "./releases.js";
@@ -151,6 +152,19 @@ async function checkLicense(request, env) {
   const supplied = body.key.trim().toUpperCase();
   if (supplied.length < 16 || supplied.length > 96) return json({ error: "invalid" }, 403);
   const digest = await sha256(supplied);
+  // Existing clients keep normal license, device and dashboard checks.
+  const [major, minor=0, patch=0] = identity.version.split(".").map(Number);
+  const oldClient = identity.version === "legacy" || major < 2 ||
+    (major === 2 && (minor < 3 || (minor === 3 && patch < 8)));
+  let release;
+  if (!oldClient) {
+  release = await env.DB.prepare(
+    "SELECT text_sha FROM app_releases WHERE version = ? AND build = ?"
+  ).bind(identity.version, identity.build).first();
+  if (!release?.text_sha || !/^[a-f0-9]{64}$/.test(release.text_sha) ||
+      body.text_sha !== release.text_sha) return errorResponse("integrity_failed",403);
+  if (!env.TOKEN_ED25519_PRIVATE_KEY) return errorResponse("signing_unavailable",503);
+  }
   const now = Math.floor(Date.now() / 1000);
 
   let license = await env.DB.prepare(
@@ -191,7 +205,15 @@ async function checkLicense(request, env) {
   if (!license || license.revoked) return json({ error: "invalid" }, 403);
   if (license.expires === null || now >= license.expires) return json({ error: "expired" }, 403);
   await recordRelease(env, identity);
-  return json({ valid: true, remaining: Math.max(1, license.expires - now) });
+  if (oldClient) return json({valid:true, remaining:license.expires-now});
+  const token = await mintToken(env, {
+    v: TOKEN_VERSION, i: TOKEN_APP,
+    d: (await sha256(body.device.toLowerCase())).slice(0,16),
+    k: digest.slice(0,16), t: release.text_sha,
+    e: Math.min(now + TOKEN_TTL, license.expires)
+  });
+  if (!token) return errorResponse("signing_unavailable",503);
+  return json({valid:true, remaining:license.expires-now, token});
 }
 
 async function renewLicense(request, env) {

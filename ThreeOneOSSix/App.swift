@@ -230,17 +230,20 @@ final class LicenseSession: ObservableObject {
                 throw LicenseFailure("Сервер ключей не настроен.")
             }
             let device = try deviceIdentifier()
+            let textHash = AccessSeal.textDigest()
+            guard textHash.count == 64 else { throw LicenseFailure("Integrity error") }
             var request = URLRequest(url: base.appendingPathComponent("api/check"))
             request.httpMethod = "POST"
             request.timeoutInterval = 10
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(["key": key, "device": device,
+            request.httpBody = try JSONEncoder().encode(["key": key, "device": device, "text_sha": textHash,
                                                         "app_version": VintageRelease.version,
                                                         "app_build": VintageRelease.build])
             let (data, response) = try await client.data(for: request)
             guard generation == attempt else { return false }
             struct Reply: Decodable {
                 let valid: Bool?
+                let token: String?
                 let remaining: Int?
                 let error: String?
                 let update_required: Bool?
@@ -266,6 +269,9 @@ final class LicenseSession: ObservableObject {
                 }
                 throw LicenseFailure(reasons[reply.error ?? ""] ?? "Сервер не подтвердил доступ.")
             }
+            guard let token = reply.token,
+                  AccessSeal.verify(token: token, device: device, key: key, text: textHash) != nil
+            else { throw LicenseFailure("Invalid license signature") }
             try remember(key)
             activeKey = key
             expiresAt = Date().addingTimeInterval(TimeInterval(seconds))
@@ -297,11 +303,11 @@ enum VintageRelease {
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
-            ?? "2.2.10"
+            ?? "2.3.8"
     }
 
     static var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "21"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "36"
     }
 }
 
@@ -542,3 +548,60 @@ extension LicenseSession {
         init(_ text: String) { errorDescription = text }
     }
 }
+
+import Foundation
+
+import CryptoKit
+import MachO
+
+enum AccessSeal {
+    private static let appId = "vintagelite"
+    private static let publicKey = "x/aUEiOVBybb4VSKqxKfiyrCCJ339Fn5+MP/A38AqO4="
+
+    static func textDigest() -> String {
+        guard let header = _dyld_get_image_header(0) else { return "" }
+        var size: UInt = 0
+        guard let pointer = getsectiondata(UnsafeRawPointer(header).assumingMemoryBound(to: mach_header_64.self), "__TEXT", "__text", &size), size > 0 else { return "" }
+        let digest = SHA256.hash(data: Data(bytes: UnsafeRawPointer(pointer), count: Int(size)))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func verify(token: String, device: String, key: String, text: String) -> Date? {
+        let parts = token.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4, parts[0] == "v2", parts[1] == "e" else { return nil }
+        guard let signature = decodeBase64URL(String(parts[3])),
+              let payload = decodeBase64URL(String(parts[2])) else { return nil }
+        guard let publicKeyData = Data(base64Encoded: publicKey),
+              let pub = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKeyData) else { return nil }
+        guard pub.isValidSignature(signature, for: Data("v2.e.\(parts[2])".utf8)) else { return nil }
+
+        struct Claims: Decodable {
+            let v: Int
+            let i: String
+            let d: String
+            let k: String
+            let e: Int
+            let t: String?
+        }
+        guard let claims = try? JSONDecoder().decode(Claims.self, from: payload) else { return nil }
+        guard claims.v == 2, claims.i == appId else { return nil }
+        let expiry = Date(timeIntervalSince1970: TimeInterval(claims.e))
+        guard expiry.timeIntervalSinceNow > 20 else { return nil }
+        guard claims.d == String(sha256Hex(device.lowercased()).prefix(16)) else { return nil }
+        guard claims.k == String(sha256Hex(key.uppercased()).prefix(16)) else { return nil }
+        guard text.count == 64, claims.t == text else { return nil }
+        return expiry
+    }
+
+    private static func sha256Hex(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func decodeBase64URL(_ value: String) -> Data? {
+        var text = value.replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while text.count % 4 != 0 { text.append("=") }
+        return Data(base64Encoded: text)
+    }
+}
+

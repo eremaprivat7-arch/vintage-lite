@@ -56,3 +56,33 @@ const secondID = issue(second, 86400, now + 86400);
 db.prepare("INSERT INTO devices VALUES(?,?,0)").run(secondID, other);
 assert.equal((await renew(donor, {key: second, device: other})).status, 409);
 console.log("PASS migration preserves keys, renewal adds 3 days to 6 hours, retries credit once, consumed or activated donors cannot be reused");
+
+/* Integration test with an in-memory database and an ephemeral Ed25519 pair. */
+import {generateKeyPairSync,verify} from 'node:crypto';
+const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+migrate('0013_release_seal.sql');
+const text_sha='a'.repeat(64);
+db.prepare("INSERT OR REPLACE INTO app_releases(version,build,text_sha) VALUES('2.3.8','36',?)").run(text_sha);
+const testKey='VL-SEALED-TEST-238';
+issue(testKey,86400);
+const oldFields={key:testKey,device,app_version:'2.3.7',app_build:'35'};
+const beforeBlock=await call('check',oldFields);
+assert.equal(beforeBlock.status,200);
+assert.equal((await beforeBlock.json()).token,undefined);
+db.exec("UPDATE app_releases SET blocked=1 WHERE version='2.3.7' AND build='35'");
+assert.equal((await call('check',oldFields)).status,503);
+console.log('PASS: 2.3.7 compatibility and isolated admin block (in-memory test)');
+const check238=async()=>worker.fetch(new Request('https://example.test/api/check',{
+ method:'POST',body:JSON.stringify({key:testKey,device,app_version:'2.3.8',app_build:'36',text_sha})
+}),{DB:{prepare},TOKEN_ED25519_PRIVATE_KEY:privateKey.export({type:'pkcs8',format:'der'}).toString('base64')});
+const response238=await check238();
+assert.equal(response238.status,200);
+const pieces=(await response238.json()).token.split('.');
+const signature=Buffer.from(pieces.pop(),'base64url');
+assert(verify(null,Buffer.from(pieces.join('.')),publicKey,signature));
+const claims=JSON.parse(Buffer.from(pieces[2],'base64url'));
+assert.equal(claims.t,text_sha);
+assert.equal(claims.i,'vintagelite');
+assert.equal(claims.d,createHash('sha256').update(device.toLowerCase()).digest('hex').slice(0,16));
+assert.equal(claims.k,createHash('sha256').update(testKey).digest('hex').slice(0,16));
+console.log('PASS: 2.3.8 signed response');
