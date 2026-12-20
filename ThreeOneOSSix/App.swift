@@ -104,7 +104,9 @@ final class LicenseSession: ObservableObject {
     }
     private var sealUntil: Date?
     var unlocked: Bool {
-        allowed && (sealUntil?.timeIntervalSinceNow ?? -1) > 0
+        guard allowed, let sealUntil, let expiresAt else { return false }
+        let now = Date()
+        return sealUntil > now && expiresAt > now
     }
     @Published private(set) var busy = false
     @Published private(set) var message = ""
@@ -286,10 +288,12 @@ final class LicenseSession: ObservableObject {
             sealUntil = sealExpiry
             allowed = true
             timer = Task { [weak self] in
-                do { try await Task.sleep(nanoseconds: UInt64(min(seconds, 30)) * 1_000_000_000) }
+                let remaining = min(TimeInterval(seconds), sealExpiry.timeIntervalSinceNow)
+                let delay = max(0, min(30.0, remaining / 2.0))
+                do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
                 catch { return }
                 guard let self, self.generation == attempt else { return }
-                if seconds <= 30 { self.allowed = false }
+                if sealExpiry.timeIntervalSinceNow <= 0 || self.expiresAt.map({ $0 <= Date() }) == true { self.allowed = false }
                 // A separate task lets verify cancel the previous timer without cancelling the request.
                 Task { _ = await self.verify(key) }
             }
