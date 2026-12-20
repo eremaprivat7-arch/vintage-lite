@@ -29,7 +29,7 @@ struct ThreeOneOSSixApp: App {
             Group {
             if initialAccessCheck {
                 VintageSplashView()
-            } else if license.allowed {
+            } else if license.unlocked {
                 ContentView()
                     .preferredColorScheme(.dark)
                     .tint(VintageTheme.accent)
@@ -97,7 +97,15 @@ private final class LicenseTransport: NSObject, URLSessionTaskDelegate {
 final class LicenseSession: ObservableObject {
     @Published private(set) var needsUpdate = false
     @Published private(set) var maintenance = false
-    @Published private(set) var allowed = false
+    @Published private(set) var allowed = false {
+        didSet {
+            if !allowed { sealUntil = nil }
+        }
+    }
+    private var sealUntil: Date?
+    var unlocked: Bool {
+        allowed && (sealUntil?.timeIntervalSinceNow ?? -1) > 0
+    }
     @Published private(set) var busy = false
     @Published private(set) var message = ""
     private static let item: [String: Any] = [
@@ -176,7 +184,7 @@ final class LicenseSession: ObservableObject {
     }
 
     func resume() async {
-        guard !busy, !allowed else { return }
+        guard !busy, !unlocked else { return }
         if !activeKey.isEmpty {
             _ = await verify(activeKey)
         } else {
@@ -270,11 +278,12 @@ final class LicenseSession: ObservableObject {
                 throw LicenseFailure(reasons[reply.error ?? ""] ?? "Сервер не подтвердил доступ.")
             }
             guard let token = reply.token,
-                  AccessSeal.verify(token: token, device: device, key: key, text: textHash) != nil
+                  let sealExpiry = AccessSeal.verify(token: token, device: device, key: key, text: textHash)
             else { throw LicenseFailure("Invalid license signature") }
             try remember(key)
             activeKey = key
             expiresAt = Date().addingTimeInterval(TimeInterval(seconds))
+            sealUntil = sealExpiry
             allowed = true
             timer = Task { [weak self] in
                 do { try await Task.sleep(nanoseconds: UInt64(min(seconds, 30)) * 1_000_000_000) }

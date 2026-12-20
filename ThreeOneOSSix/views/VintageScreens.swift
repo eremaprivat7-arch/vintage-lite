@@ -91,11 +91,11 @@ struct VintageHomeView: View {
                     }
                     VintageCard {
                         HStack(spacing: 12) {
-                            Label(license.busy ? "Checking…" : (license.allowed ? "Access verified" : "Not verified"), systemImage: "checkmark.shield")
-                                .foregroundStyle(license.allowed ? VintageTheme.success : VintageTheme.secondary)
+                            Label(license.busy ? "Checking…" : (license.unlocked ? "Access verified" : "Not verified"), systemImage: "checkmark.shield")
+                                .foregroundStyle(license.unlocked ? VintageTheme.success : VintageTheme.secondary)
                             Divider().frame(height: 24)
                             VStack(alignment: .leading, spacing: 3) {
-                                Label(license.allowed ? "License Active" : "License Inactive", systemImage: "key.horizontal")
+                                Label(license.unlocked ? "License Active" : "License Inactive", systemImage: "key.horizontal")
                                 if let end = license.expiresAt { Text(end, style: .date).foregroundStyle(VintageTheme.secondary) }
                             }
                         }.font(.system(size: 10, weight: .medium)).frame(maxWidth: .infinity)
@@ -217,8 +217,8 @@ struct VintageAccountView: View {
                     VintageBanner(title: "Your account", subtitle: "VINTAGELITE MEMBERSHIP")
                     VintageCard {
                         VStack(alignment: .leading, spacing: 16) {
-                            Label(license.allowed ? "Ключ активен" : "Доступ не подтверждён", systemImage: "checkmark.shield")
-                                .foregroundStyle(license.allowed ? VintageTheme.success : VintageTheme.secondary)
+                            Label(license.unlocked ? "Ключ активен" : "Доступ не подтверждён", systemImage: "checkmark.shield")
+                                .foregroundStyle(license.unlocked ? VintageTheme.success : VintageTheme.secondary)
                             if let end = license.expiresAt {
                                 TimelineView(.periodic(from: .now, by: phase == .active ? 1 : 3600)) { tick in
                                     Text(remaining(end, now: tick.date)).font(.system(.largeTitle, design: .rounded).bold())
@@ -227,7 +227,7 @@ struct VintageAccountView: View {
                                 Text("До \(end.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(VintageTheme.secondary)
                             } else { Text("Уточняем срок ключа…").foregroundStyle(VintageTheme.secondary) }
                             Button("Продлить ключ") { renewalOpen = true }
-                                .buttonStyle(VintageButton()).disabled(!license.allowed)
+                                .buttonStyle(VintageButton()).disabled(!license.unlocked)
                             Divider()
                             Text("Ключ: •••• " + String(license.activeKey.suffix(4))).font(.subheadline.monospaced())
                         }
@@ -237,7 +237,7 @@ struct VintageAccountView: View {
                             LabeledContent("Устройство", value: AppInfo.displayMachineName)
                             LabeledContent("iOS", value: AppInfo.osVersion)
                             LabeledContent("VintageLite", value: "\(VintageRelease.version) (\(VintageRelease.build))")
-                            LabeledContent("Проверка сервера", value: license.busy ? "Выполняется" : (license.allowed ? "Доступ подтверждён" : "Нет подтверждения"))
+                            LabeledContent("Проверка сервера", value: license.busy ? "Выполняется" : (license.unlocked ? "Доступ подтверждён" : "Нет подтверждения"))
                         }.font(.subheadline)
                     }
                     VintageCard {
