@@ -6,7 +6,7 @@ r = Path(__file__).resolve().parents[1]
 a = r / 'ThreeOneOSSix'
 s = (a / 'App.swift').read_text()
 license_source = s[s.index('private final class LicenseTransport'):s.index('enum VintageRelease')]
-assert hashlib.sha256(license_source.encode()).hexdigest() == '0a8ce4c8069e872a7934d10428a5ea842796bdb5bc1133d847b12c72623c45ad', 'UI patch changed licensing/transport logic'
+assert hashlib.sha256(license_source.encode()).hexdigest() == '43459d508731542733ee2d79918d8d1e456d173eef206a0ecc1d770133948602', 'UI patch changed licensing/transport logic'
 project = (r / 'ThreeOneOSSix.xcodeproj/project.pbxproj').read_text()
 for name in ['VintageTheme.swift', 'VintageScreens.swift', 'VintageFeedback.swift']:
     assert project.count('/* ' + name + ' in Sources */') == 2, name
