@@ -316,11 +316,11 @@ enum VintageRelease {
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
-            ?? "2.3.9"
+            ?? "3.0.0"
     }
 
     static var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "37"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "38"
     }
 }
 
