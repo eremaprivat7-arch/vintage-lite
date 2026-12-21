@@ -1,6 +1,31 @@
 import SwiftUI
 
+enum VintageCatalogScope: String { case all = "PATCHES", aim = "AIM", skin = "SKIN", misc = "MISC" }
+
 struct PrivateContentView: View {
+    var scope: VintageCatalogScope = .all
+    var collection: String? = nil
+    init(scope: VintageCatalogScope = .all, collection: String? = nil) {
+        self.scope = scope
+        self.collection = collection
+        _category = State(initialValue: scope == .skin ? .skin : (scope == .misc ? .fps : .boost))
+    }
+    @State private var gameMax = false
+    private var availableCategories: [VintageCategory] {
+        scope == .misc ? [.fps, .holo] : VintageCategory.allCases
+    }
+    private func skinCollection(_ name: String) -> String {
+        let value = name.uppercased()
+        if value.contains("ALOK") { return "ALOK COLLECTION" }
+        if value.contains("DMITR") { return "DMITRI COLLECTION" }
+        return "OTHER SKINS"
+    }
+    private var collections: [String] {
+        Array(Set(localItems.map { skinCollection($0.displayName) } + remoteItems.map { skinCollection($0.title) })).sorted()
+    }
+    private func collectionCount(_ name: String) -> Int {
+        localItems.filter { skinCollection($0.displayName) == name }.count + remoteItems.filter { skinCollection($0.title) == name }.count
+    }
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var license: LicenseSession
     @EnvironmentObject private var store: PatchProjectStore
@@ -16,6 +41,9 @@ struct PrivateContentView: View {
     @State private var hasCatalog = false
     @State private var showRecovery = false
     @State private var recoveryWorking = false
+    @State private var remoteOperation: VintageOperationState?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(VintagePreference.animation) private var animations = true
 
     private var query: String {
         search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -30,11 +58,21 @@ struct PrivateContentView: View {
         let localIDs = Set(store.items.map { $0.id.uuidString.lowercased() })
         return assets.filter {
             $0.category == category.rawValue && !localIDs.contains($0.package_id.lowercased())
-        }
+        }.filter { collection == nil || skinCollection($0.title) == collection }
+        // Remote metadata does not assert Max compatibility; never guess a target.
+        .filter { _ in scope != .aim || !gameMax }
     }
 
     private var localItems: [PatchLibraryItem] {
         store.items.filter { $0.vintageCategory == category }
+            .filter { collection == nil || skinCollection($0.displayName) == collection }
+            .filter { item in
+                guard scope == .aim else { return true }
+                if item.id.uuidString == "1F1E6842-F57A-48E0-88B8-BFD7E91D0F85" { return false }
+                let identifiers = item.project?.allBundleIdentifiers ?? []
+                if gameMax { return identifiers.contains("com.dts.freefiremax") }
+                return !identifiers.contains("com.dts.freefiremax") || identifiers.contains("com.dts.freefireth")
+            }
     }
 
     private var matchingRemote: [PrivateContentAsset] {
@@ -54,22 +92,40 @@ struct PrivateContentView: View {
             banner
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.black)
+                .listRowBackground(VintageTheme.background)
 
+            if scope == .all || scope == .misc {
             Picker("Раздел", selection: $category) {
-                ForEach(VintageCategory.allCases, id: \.self) { section in
+                ForEach(availableCategories, id: \.self) { section in
                     Text(verbatim: section.rawValue).tag(section)
                 }
             }
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.black)
+            .listRowBackground(VintageTheme.background)
+
+            }
+            if scope == .aim {
+                Picker("Игра", selection: $gameMax) {
+                    Text("Free Fire · Normal").tag(false)
+                    Text("Free Fire Max").tag(true)
+                }.pickerStyle(.segmented).listRowBackground(Color.clear)
+                Text(gameMax ? "FF MAX" : "FF NORMAL").font(.caption.bold()).foregroundStyle(VintageTheme.secondary)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
+            if scope == .skin && collection == nil && query.isEmpty {
+                ForEach(collections, id: \.self) { name in
+                    NavigationLink { PrivateContentView(scope: .skin, collection: name) } label: {
+                        fileRow(title: name, subtitle: "\(collectionCount(name)) Patches", icon: "tshirt")
+                    }.listRowBackground(cardBackground).listRowSeparator(.hidden)
+                }
+            }
 
             AppSearchField(text: $search, prompt: language.text("patch.search"),
                            clearLabel: language.text("common.clear"))
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.black)
+                .listRowBackground(VintageTheme.background)
 
             if !message.isEmpty && (hasCatalog || store.items.isEmpty) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -81,6 +137,7 @@ struct PrivateContentView: View {
                 .listRowSeparator(.hidden)
             }
 
+            if scope != .skin || collection != nil || !query.isEmpty {
             ForEach(matchingRemote) { asset in
                 NavigationLink {
                     remoteDetail(asset)
@@ -102,6 +159,7 @@ struct PrivateContentView: View {
                 for index in offsets where !items[index].isBundled { store.delete(items[index]) }
             }
 
+            }
             if matchingRemote.isEmpty && matchingLocal.isEmpty {
                 if busy || store.isBusy {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
@@ -115,10 +173,14 @@ struct PrivateContentView: View {
                 }
             }
         }
+        .animation(animations && !reduceMotion ? .easeInOut(duration: 0.2) : nil, value: category)
+        .animation(animations && !reduceMotion ? .easeInOut(duration: 0.15) : nil, value: query)
+        .onChange(of: category) { _ in VintageSoundManager.shared.play(.tap) }
+        .onChange(of: gameMax) { _ in VintageSoundManager.shared.play(.tap) }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Color.black)
-        .navigationTitle("VINTAGE LITE")
+        .background(VintageTheme.background)
+        .navigationTitle(collection ?? scope.rawValue)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -160,43 +222,41 @@ struct PrivateContentView: View {
                   message: Text(alert.message(language: language)),
                   dismissButton: .default(Text(language.text("common.ok"))))
         }
-        .task { await refresh() }
+        .task {
+            switch scope { case .skin: category = .skin; case .misc: category = .fps; default: category = .boost }
+            await refresh()
+        }
         .refreshable { await refresh() }
         .onAppear { consumeImport() }
         .onChange(of: draftCoordinator.importRequest?.id) { _ in consumeImport() }
     }
 
     private var banner: some View {
-        ZStack(alignment: .bottomLeading) {
-            GeometryReader { geometry in
-                Image("VintageSky").resizable().scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped().accessibilityHidden(true)
+        VintageCard {
+            HStack(spacing: 16) {
+                Image(systemName: scope == .aim ? "scope" : category.icon).font(.title)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(scope == .skin ? "MOD SKIN" : (scope == .aim ? "AIM" : category.rawValue.uppercased())).font(.headline)
+                    Text(scope == .skin ? "Collection of character skins" : "Select an available patch").font(.caption).foregroundStyle(VintageTheme.secondary)
+                }
             }
-            LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 7) {
-                Text("VINTAGE LITE").font(.caption.weight(.bold)).tracking(3)
-                Text(category.rawValue.uppercased()).font(.largeTitle.weight(.black))
-            }
-            .foregroundStyle(.white).padding(18)
-        }
-        .frame(height: 165)
+        }.padding(.horizontal, 16).padding(.bottom, 12)
     }
 
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: 19)
-            .fill(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.08)],
+            .fill(LinearGradient(colors: [VintageTheme.elevated, VintageTheme.card],
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(RoundedRectangle(cornerRadius: 19).stroke(.white.opacity(0.16)))
+            .overlay(RoundedRectangle(cornerRadius: 19).stroke(VintageTheme.accent.opacity(0.18)))
             .padding(.horizontal, 6).padding(.vertical, 4)
     }
 
     private func fileRow(title: String, subtitle: String, icon: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.title2.weight(.bold)).foregroundStyle(.black)
-                .frame(width: 48, height: 48)
-                .background(LinearGradient(colors: [.white, Color(white: 0.66)],
+                .font(.title3.weight(.medium)).foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(LinearGradient(colors: [Color.white.opacity(0.13), VintageTheme.elevated],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 13))
                 .accessibilityHidden(true)
@@ -205,8 +265,14 @@ struct PrivateContentView: View {
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
+            if scope == .aim {
+                Text("INJECT").font(.system(size: 10, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 7)
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.55)))
+            } else {
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.secondary)
+            }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, scope == .aim ? 7 : 14)
     }
 
     @ViewBuilder
@@ -215,7 +281,7 @@ struct PrivateContentView: View {
         if item.isLocked {
             Button { store.requestUnlock(for: item) } label: {
                 fileRow(title: name, subtitle: language.text("patch.tap_to_unlock"), icon: "lock.fill")
-            }.buttonStyle(.plain)
+            }.buttonStyle(VintageNavigationStyle())
         } else {
             NavigationLink {
                 PatchProjectDetailView(store: store, projectID: item.id)
@@ -241,6 +307,8 @@ struct PrivateContentView: View {
             DevicePatchService.latestReceipt(projectID: $0)
         } != nil
         return List {
+            Section { VintageBanner(title: asset.title, subtitle: asset.category.uppercased()) }
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             Section {
                 LabeledContent("Раздел", value: asset.category)
                 LabeledContent("Размер", value: ByteCountFormatter.string(fromByteCount: Int64(asset.size), countStyle: .file))
@@ -252,7 +320,7 @@ struct PrivateContentView: View {
                 } label: {
                     Label("Применить", systemImage: "bolt.fill")
                         .font(.headline.bold()).foregroundStyle(.black)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .frame(maxWidth: .infinity).padding(.vertical, scope == .aim ? 7 : 14)
                         .background(.white, in: RoundedRectangle(cornerRadius: 14))
                 }.disabled(busy || applied)
                 if applied {
@@ -266,8 +334,26 @@ struct PrivateContentView: View {
             if busy { ProgressView() }
             if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary) }
         }
+        .scrollContentBackground(.hidden)
+        .background(VintageTheme.background)
+        .overlay {
+            if let state = remoteOperation {
+                OperationStatusView(state: state, title: asset.title, detail: message,
+                                    close: { remoteOperation = nil })
+            }
+        }
+        .onChange(of: remoteOperation) { state in
+            guard let state else { return }
+            if !state.working {
+                VintageResultFeedback.play(success: state != .failed, restored: state == .restored)
+            }
+        }
         .navigationTitle(asset.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(busy)
+        .interactiveDismissDisabled(busy)
+        .onAppear { if !busy { remoteOperation = nil } }
+        .onDisappear { if !busy { remoteOperation = nil } }
         .confirmationDialog(restoreRequested ? "Восстановить оригинальные файлы?" : "Применить выбранный файл?",
                             isPresented: $confirm, titleVisibility: .visible) {
             Button(restoreRequested ? "Восстановить" : "Применить") {
@@ -309,26 +395,46 @@ struct PrivateContentView: View {
     @MainActor private func perform(_ asset: PrivateContentAsset, restore: Bool) async {
         guard !busy else { return }
         busy = true
+        message = restore ? "Восстанавливаем оригиналы…" : "Проверяем доступ и загружаем файл…"
+        remoteOperation = restore ? .restoring : .processing
         defer { busy = false }
         do {
-            guard await license.checkForApply() else { return }
+            guard await license.checkForApply() else {
+                message = license.message.isEmpty ? "Сервер не подтвердил доступ." : license.message
+                remoteOperation = .failed
+                return
+            }
             if restore {
-                guard let id = UUID(uuidString: asset.package_id), let receipt = DevicePatchService.latestReceipt(projectID: id) else { return }
+                guard let id = UUID(uuidString: asset.package_id), let receipt = DevicePatchService.latestReceipt(projectID: id) else {
+                    message = "Резервная копия для восстановления не найдена."
+                    remoteOperation = .failed
+                    return
+                }
                 try await Task.detached(priority: .userInitiated) { try DevicePatchService.restore(receipt: receipt) }.value
                 message = "Оригинальные файлы восстановлены."
+                remoteOperation = .restored
             } else {
                 let project = try await PrivateContentClient.shared.project(asset, credentials: license.contentCredentials())
-                guard await license.checkForApply() else { return }
+                guard await license.checkForApply() else {
+                message = license.message.isEmpty ? "Сервер не подтвердил доступ." : license.message
+                remoteOperation = .failed
+                return
+            }
                 _ = try await Task.detached(priority: .userInitiated) { try DevicePatchService.apply(project: project) }.value
                 message = "Файл применён."
+                remoteOperation = .applied
             }
         } catch PatchPackageError.projectAlreadyApplied {
+            remoteOperation = .failed
             message = "Этот файл уже применён. Для повторного применения сначала восстанови оригинал."
         } catch PatchPackageError.missingAppGroup {
+            remoteOperation = .failed
             message = language.text("appgroup.message")
         } catch PatchPackageError.accessUnavailable {
+            remoteOperation = .failed
             message = language.text("patch.error.access_unavailable")
         } catch {
+            remoteOperation = .failed
             message = (error as? PrivateContentError)?.localizedDescription
                 ?? "Не удалось применить изменение. Проверь доступ к приложению и выбранный файл."
         }

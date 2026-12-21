@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        F8210004 /* Sounds in Resources */ = {isa = PBXBuildFile; fileRef = F8200004; };
+        F8210003 /* VintageFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200003; };
+        F8210002 /* VintageScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200002; };
+        F8210001 /* VintageTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200001; };
         F37A0001 /* Patches in Resources */ = {isa = PBXBuildFile; fileRef = F37A0002; };
         3106F200 /* PrivateContentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106F100; };
         3106F201 /* PrivateContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106F101; };
@@ -20,6 +24,8 @@
 		3105A209 /* bad_query.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105A029; };
 		3106W200 /* worse_query.m in Sources */ = {isa = PBXBuildFile; fileRef = 3106W030; };
 		3106W201 /* SandboxAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106W033; };
+		3106HD00 /* hotd0g.m in Sources */ = {isa = PBXBuildFile; fileRef = 3106HD10; };
+		3106HD01 /* AirLiftBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106HD12; };
 		3105A210 /* mcm_bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A030; };
 		3105A220 /* kexploit_opa334.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A080; };
 		3105A221 /* offsets.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A081; };
@@ -126,6 +132,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+        F8200004 /* Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sounds; sourceTree = "<group>"; };
+        F8200003 /* VintageFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageFeedback.swift; sourceTree = "<group>"; };
+        F8200002 /* VintageScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageScreens.swift; sourceTree = "<group>"; };
+        F8200001 /* VintageTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageTheme.swift; sourceTree = "<group>"; };
         F37A0002 /* Patches */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../ThreeOneOSFive/Patches"; sourceTree = "<group>"; };
         3106F100 /* PrivateContentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateContentClient.swift; sourceTree = "<group>"; };
         3106F101 /* PrivateContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateContentView.swift; sourceTree = "<group>"; };
@@ -145,6 +155,9 @@
 		3106W031 /* worse_query.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = worse_query.h; sourceTree = "<group>"; };
 		3106W032 /* ThreeOneOSSix.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ThreeOneOSSix.entitlements; sourceTree = "<group>"; };
 		3106W033 /* SandboxAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandboxAccess.swift; sourceTree = "<group>"; };
+		3106HD10 /* hotd0g.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = hotd0g.m; sourceTree = "<group>"; };
+		3106HD11 /* hotd0g.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = hotd0g.h; sourceTree = "<group>"; };
+		3106HD12 /* AirLiftBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirLiftBridge.swift; sourceTree = "<group>"; };
 		3105A041 /* mcm_bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mcm_bridge.h; sourceTree = "<group>"; };
 		3105A050 /* ThreeOneOSSix-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "ThreeOneOSSix-Bridging-Header.h"; sourceTree = "<group>"; };
 		3105A060 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -298,6 +311,7 @@
 				3105A120 /* Localizable.strings */,
 				3105A031 /* Assets.xcassets */,
                 F37A0002 /* Patches */,
+                F8200004 /* Sounds */,
 			);
 			path = ThreeOneOSSix;
 			sourceTree = "<group>";
@@ -317,6 +331,8 @@
 				3105A040 /* bad_query.h */,
 				3106W030 /* worse_query.m */,
 				3106W031 /* worse_query.h */,
+				3106HD10 /* hotd0g.m */,
+				3106HD11 /* hotd0g.h */,
 				3105A030 /* mcm_bridge.m */,
 				3105A041 /* mcm_bridge.h */,
 				3105F100 /* wallpaper_zip.c */,
@@ -328,6 +344,8 @@
 		3105A404 /* views */ = {
 			isa = PBXGroup;
 			children = (
+                F8200002 /* VintageScreens.swift */,
+                F8200001 /* VintageTheme.swift */,
 				3105A098 /* DesignSystem.swift */,
 				3105A023 /* SettingsView.swift */,
                 3106F101 /* PrivateContentView.swift */,
@@ -372,6 +390,7 @@
 		3105A405 /* helpers */ = {
 			isa = PBXGroup;
 			children = (
+                F8200003 /* VintageFeedback.swift */,
 				3105A099 /* Localization.swift */,
 				3105A104 /* ContainerStore.swift */,
                 3106F100 /* PrivateContentClient.swift */,
@@ -389,6 +408,7 @@
 				3105L105 /* RepositoryPresentationSupport.swift */,
 				3105A113 /* SupportPolicy.swift */,
 				3106W033 /* SandboxAccess.swift */,
+				3106HD12 /* AirLiftBridge.swift */,
 				3105B114 /* PatchProjectModels.swift */,
 				3105B115 /* PatchPackageCodec.swift */,
 				3105B116 /* PatchKeyStore.swift */,
@@ -521,6 +541,7 @@
 				3105A211,
 				3105A228,
                 F37A0001 /* Patches in Resources */,
+                F8210004 /* Sounds in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -531,12 +552,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                F8210003 /* VintageFeedback.swift in Sources */,
+                F8210002 /* VintageScreens.swift in Sources */,
+                F8210001 /* VintageTheme.swift in Sources */,
                 3106F200,
                 3106F201,
 				3105A200, 3105A201, 3105A203, 3105A204,
 				3105A205, 3105A206, 3105A207, 3105A209,
 				3106W200,
 				3106W201,
+				3106HD00,
+				3106HD01,
 				3105A210, 3105A220, 3105A221, 3105A222, 3105A223,
 				3105A224, 3105A225,
 				3105A226,
@@ -659,7 +685,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "ThreeOneOSSix/ThreeOneOSSix.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 37;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -675,7 +701,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.3.5;
+				MARKETING_VERSION = 2.3.9;
 				OTHER_LDFLAGS = "-lz";
 				PRODUCT_BUNDLE_IDENTIFIER = com.apple.mobile.MobileHouseArrest;
 				PRODUCT_NAME = 3106;
@@ -693,7 +719,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "ThreeOneOSSix/ThreeOneOSSix.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 37;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -709,7 +735,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.3.5;
+				MARKETING_VERSION = 2.3.9;
 				OTHER_LDFLAGS = "-lz";
 				PRODUCT_BUNDLE_IDENTIFIER = com.apple.mobile.MobileHouseArrest;
 				PRODUCT_NAME = 3106;
@@ -865,4 +891,3 @@
 	};
 	rootObject = 3105A900;
 }
-

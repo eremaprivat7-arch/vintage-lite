@@ -9,7 +9,7 @@ on:
       publish:
         description: 'Publish the IPA in GitHub Releases'
         type: boolean
-        default: true
+        default: false
         required: true
 
 permissions:
@@ -31,8 +31,11 @@ jobs:
       - name: Check the complete app and bundled packages
         run: |
           python3 Tests/check_private_release.py
+          python3 Tests/check_winter_ui.py
           bash Tests/check_bundled_packages.sh
           bash Tests/run_patch_transaction_tests.sh
+          node --experimental-sqlite Tests/license_renewal.test.mjs
+          node --experimental-sqlite Tests/license_239.test.mjs
           node --experimental-sqlite Tests/private_content.test.mjs
           node --experimental-sqlite Tests/bonus_bot.test.mjs
           bash Tests/run_policy_tests.sh
@@ -71,6 +74,7 @@ jobs:
           /usr/bin/zip -q -r "$RUNNER_TEMP/publish/$name" Payload
           cd "$RUNNER_TEMP/publish"
           unzip -tq "$name"
+          python3 "$GITHUB_WORKSPACE/Tests/check_winter_ui.py" "$name"
           shasum -a 256 "$name" > "$name.sha256"
           printf 'VintageLite %s (%s)\n' "$version" "$build" >> "$GITHUB_STEP_SUMMARY"
 

@@ -6,6 +6,7 @@ import Foundation
 @main
 struct ThreeOneOSSixApp: App {
     @StateObject private var license = LicenseSession()
+    @State private var initialAccessCheck = true
     @StateObject private var appState = AppState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
@@ -16,7 +17,7 @@ struct ThreeOneOSSixApp: App {
     init() {
         setupLogCapture()
         SandboxAccess.prepare()
-        log("app: VintageLite 2.2.10 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        log("app: VintageLite \(VintageRelease.version) (\(VintageRelease.build)) launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
     private var language: AppLanguage {
@@ -26,10 +27,12 @@ struct ThreeOneOSSixApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-            if license.allowed {
+            if initialAccessCheck {
+                VintageSplashView()
+            } else if license.unlocked {
                 ContentView()
                     .preferredColorScheme(.dark)
-                    .tint(.white)
+                    .tint(VintageTheme.accent)
                     .environmentObject(license)
                     .environmentObject(appState)
                     .environmentObject(patchDraftCoordinator)
@@ -55,14 +58,11 @@ struct ThreeOneOSSixApp: App {
                         }
                     }
                 } else if license.hasSavedKey {
-                    VStack(spacing: 16) {
-                        if license.busy || license.message.isEmpty {
-                            ProgressView("Проверяем доступ…")
-                        } else {
-                            Text(license.message)
-                            Button("Повторить проверку") { Task { await license.resume() } }
-                        }
-                    }
+                    VintageSplashView(
+                        message: license.message.isEmpty ? "Проверяем доступ…" : license.message,
+                        checking: license.busy || license.message.isEmpty,
+                        retry: { Task { await license.resume() } }
+                    )
                 } else {
                     AccessKeyView(license: license)
                 }
@@ -71,7 +71,11 @@ struct ThreeOneOSSixApp: App {
             .onOpenURL { url in
                 patchDraftCoordinator.presentImport(url)
             }
-            .task { await license.resume() }
+            .modifier(VintageExperienceModifier(license: license))
+            .task {
+                await license.resume()
+                initialAccessCheck = false
+            }
             .onChange(of: scenePhase) { phase in
                 if phase == .background { license.suspend() }
                 if phase == .active { Task { await license.resume() } }
@@ -93,7 +97,17 @@ private final class LicenseTransport: NSObject, URLSessionTaskDelegate {
 final class LicenseSession: ObservableObject {
     @Published private(set) var needsUpdate = false
     @Published private(set) var maintenance = false
-    @Published private(set) var allowed = false
+    @Published private(set) var allowed = false {
+        didSet {
+            if !allowed { sealUntil = nil }
+        }
+    }
+    private var sealUntil: Date?
+    var unlocked: Bool {
+        guard allowed, let sealUntil, let expiresAt else { return false }
+        let now = Date()
+        return sealUntil > now && expiresAt > now
+    }
     @Published private(set) var busy = false
     @Published private(set) var message = ""
     private static let item: [String: Any] = [
@@ -172,7 +186,7 @@ final class LicenseSession: ObservableObject {
     }
 
     func resume() async {
-        guard !busy, !allowed else { return }
+        guard !busy, !unlocked else { return }
         if !activeKey.isEmpty {
             _ = await verify(activeKey)
         } else {
@@ -226,17 +240,20 @@ final class LicenseSession: ObservableObject {
                 throw LicenseFailure("Сервер ключей не настроен.")
             }
             let device = try deviceIdentifier()
+            let textHash = AccessSeal.textDigest()
+            guard textHash.count == 64 else { throw LicenseFailure("Integrity error") }
             var request = URLRequest(url: base.appendingPathComponent("api/check"))
             request.httpMethod = "POST"
             request.timeoutInterval = 10
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(["key": key, "device": device,
+            request.httpBody = try JSONEncoder().encode(["key": key, "device": device, "text_sha": textHash,
                                                         "app_version": VintageRelease.version,
                                                         "app_build": VintageRelease.build])
             let (data, response) = try await client.data(for: request)
             guard generation == attempt else { return false }
             struct Reply: Decodable {
                 let valid: Bool?
+                let token: String?
                 let remaining: Int?
                 let error: String?
                 let update_required: Bool?
@@ -262,15 +279,21 @@ final class LicenseSession: ObservableObject {
                 }
                 throw LicenseFailure(reasons[reply.error ?? ""] ?? "Сервер не подтвердил доступ.")
             }
+            guard let token = reply.token,
+                  let sealExpiry = AccessSeal.verify(token: token, device: device, key: key, text: textHash)
+            else { throw LicenseFailure("Invalid license signature") }
             try remember(key)
             activeKey = key
             expiresAt = Date().addingTimeInterval(TimeInterval(seconds))
+            sealUntil = sealExpiry
             allowed = true
             timer = Task { [weak self] in
-                do { try await Task.sleep(nanoseconds: UInt64(min(seconds, 30)) * 1_000_000_000) }
+                let remaining = min(TimeInterval(seconds), sealExpiry.timeIntervalSinceNow)
+                let delay = max(0, min(30.0, remaining / 2.0))
+                do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
                 catch { return }
                 guard let self, self.generation == attempt else { return }
-                if seconds <= 30 { self.allowed = false }
+                if sealExpiry.timeIntervalSinceNow <= 0 || self.expiresAt.map({ $0 <= Date() }) == true { self.allowed = false }
                 // A separate task lets verify cancel the previous timer without cancelling the request.
                 Task { _ = await self.verify(key) }
             }
@@ -293,11 +316,11 @@ enum VintageRelease {
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
-            ?? "2.2.10"
+            ?? "2.3.9"
     }
 
     static var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "21"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "37"
     }
 }
 
@@ -311,18 +334,16 @@ private struct ReleaseBlockedView: View {
                 .scaledToFit()
                 .frame(width: 88, height: 88)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
-            Text(license.needsUpdate ? "Обнови VintageLite" : "Сейчас патч")
+            Text(license.needsUpdate ? "UPDATE REQUIRED" : "MAINTENANCE")
                 .font(.title.bold())
             Text(license.needsUpdate
                  ? "Для этой версии включён патч. Скачай новую версию в нашем Telegram-канале."
                  : "В приложении идут работы. Информация об обновлении — в нашем Telegram-канале.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            Link("Скачать новую версию · @VintageLiteStatus",
+            Link("DOWNLOAD UPDATE",
                  destination: URL(string: "https://t.me/VintageLiteStatus")!)
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
+                .buttonStyle(VintageButton())
             Button("Проверить снова") { Task { await license.resume() } }
                 .disabled(license.busy)
             Text("Версия \(VintageRelease.version) · сборка \(VintageRelease.build)")
@@ -331,72 +352,13 @@ private struct ReleaseBlockedView: View {
         .padding(28)
         .frame(maxWidth: 480)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.ignoresSafeArea())
+        .background(VintageTheme.background.ignoresSafeArea())
         .preferredColorScheme(.dark)
     }
 }
 
 struct LicenseAccountView: View {
-    @EnvironmentObject private var license: LicenseSession
-    @State private var copied = false
-    private let mint = Color(red: 0.40, green: 0.91, blue: 0.74)
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        Text("VINTAGE LITE").font(.title.bold())
-                        Spacer()
-                        Image(systemName: "bolt.fill").font(.title)
-                    }
-                    .foregroundStyle(.black).padding(22)
-                    .background(mint, in: RoundedRectangle(cornerRadius: 20))
-
-                    VStack(alignment: .leading, spacing: 18) {
-                        if let end = license.expiresAt {
-                            TimelineView(.periodic(from: .now, by: 1)) { tick in
-                                let seconds = max(0, Int(ceil(end.timeIntervalSince(tick.date))))
-                                VStack(alignment: .leading, spacing: 14) {
-                                    Label(seconds > 0 ? "Ключ активен" : "Срок истёк",
-                                          systemImage: "clock").font(.subheadline.bold())
-                                    Text(String(format: "%d д %02d:%02d:%02d", seconds / 86400,
-                                                seconds / 3600 % 24, seconds / 60 % 60, seconds % 60))
-                                        .font(.system(size: 38, weight: .bold, design: .rounded))
-                                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                                }.foregroundStyle(mint)
-                            }
-                            Divider()
-                            Text("Действует до").foregroundStyle(.secondary)
-                            Text(end.formatted(.dateTime.locale(Locale(identifier: "ru_RU"))
-                                .day().month(.wide).year().hour().minute()))
-                        } else {
-                            Text("Уточняем срок ключа…")
-                        }
-                        Divider()
-                        Text("Ключ на этом устройстве").foregroundStyle(.secondary)
-                        Text("•••• " + String(license.activeKey.suffix(4))).monospaced()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(20)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Бонус за ключ").font(.headline)
-                        Text("Скопируй ключ и отправь его боту в личном чате.")
-                            .foregroundStyle(.secondary)
-                        Button(copied ? "Ключ скопирован" : "Скопировать ключ") {
-                            UIPasteboard.general.string = license.activeKey
-                            copied = true
-                        }
-                        Link("Получить бонус", destination: URL(string: "https://t.me/vintagelite_bot")!)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(20)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
-                }.frame(maxWidth: 560).padding().frame(maxWidth: .infinity)
-            }
-            .navigationTitle("Аккаунт")
-        }
-    }
+    var body: some View { VintageAccountView() }
 }
 
 private struct AccessKeyView: View {
@@ -410,15 +372,10 @@ private struct AccessKeyView: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 26) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 42, weight: .black))
-                        .frame(width: 82, height: 82)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24))
-                        .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.2)))
-                        .accessibilityHidden(true)
+                    VintageLogo(size: 96)
                     VStack(spacing: 8) {
                         Text("VINTAGE LITE").font(.largeTitle.weight(.black)).tracking(2)
-                        Text("КЛЮЧ ДОСТУПА").font(.caption.weight(.bold)).tracking(3)
+                        Text("PREMIUM ACCESS").font(.caption.weight(.bold)).tracking(3)
                             .foregroundStyle(.secondary)
                     }
                     HStack {
@@ -437,11 +394,14 @@ private struct AccessKeyView: View {
                     .padding(.leading, 16).padding(.trailing, 4).padding(.vertical, 4)
                     .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)))
-                    if !license.message.isEmpty { Text(license.message).foregroundStyle(.red) }
+                    if license.busy { ProgressView("Проверяем лицензию…").tint(VintageTheme.accent) }
+                    if !license.message.isEmpty {
+                        Text(license.message).font(.subheadline).foregroundStyle(VintageTheme.failure)
+                    }
                     Button(action: validate) {
-                        Text(license.busy ? "ПРОВЕРЯЕМ…" : "АКТИВИРОВАТЬ").font(.headline.weight(.heavy)).tracking(1.5)
+                        Text(license.busy ? "VERIFYING…" : "ACTIVATE").font(.headline.weight(.heavy)).tracking(1.5)
                             .frame(maxWidth: .infinity).padding(.vertical, 17)
-                            .foregroundStyle(.black).background(.white, in: RoundedRectangle(cornerRadius: 16))
+                            .foregroundStyle(.white).background(VintageTheme.accent.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
                     }
                 }
                 .disabled(license.busy)
@@ -449,8 +409,8 @@ private struct AccessKeyView: View {
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
         }
-        .background(Color.black.ignoresSafeArea())
-        .preferredColorScheme(.dark).tint(.white)
+        .background(VintageTheme.background.ignoresSafeArea())
+        .preferredColorScheme(.dark).tint(VintageTheme.accent)
     }
 
     private func validate() {
@@ -569,3 +529,92 @@ class AppState: ObservableObject {
         }
     }
 }
+
+extension LicenseSession {
+    func renew(using donor: String) async throws {
+        let credentials = try contentCredentials()
+        guard let configured = Bundle.main.object(forInfoDictionaryKey: "LicenseServerURL") as? String,
+              let base = URL(string: configured), base.scheme == "https", base.host != nil else {
+            throw RenewalError("Сервер ключей не настроен.")
+        }
+        var request = URLRequest(url: base.appendingPathComponent("api/renew"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["key": credentials.key, "device": credentials.device,
+            "renewal_key": donor, "app_version": VintageRelease.version, "app_build": VintageRelease.build])
+        let (data, response) = try await client.data(for: request)
+        struct Reply: Decodable { let remaining: Int? }
+        let status = (response as? HTTPURLResponse)?.statusCode
+        if status == 409 || status == 400 {
+            throw RenewalError("Проверьте новый ключ. Для продления нужен действующий ключ без привязанных устройств.")
+        }
+        guard status == 200, let seconds = try JSONDecoder().decode(Reply.self, from: data).remaining, seconds > 0 else {
+            throw RenewalError("Сервер не подтвердил продление. Попробуйте позже с тем же ключом.")
+        }
+        if activeKey == credentials.key && allowed {
+            expiresAt = Date().addingTimeInterval(TimeInterval(seconds))
+        }
+    }
+
+    private struct RenewalError: LocalizedError {
+        let errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+}
+
+import Foundation
+
+import CryptoKit
+import MachO
+
+enum AccessSeal {
+    private static let appId = "vintagelite"
+    private static let publicKey = "x/aUEiOVBybb4VSKqxKfiyrCCJ339Fn5+MP/A38AqO4="
+
+    static func textDigest() -> String {
+        guard let header = _dyld_get_image_header(0) else { return "" }
+        var size: UInt = 0
+        guard let pointer = getsectiondata(UnsafeRawPointer(header).assumingMemoryBound(to: mach_header_64.self), "__TEXT", "__text", &size), size > 0 else { return "" }
+        let digest = SHA256.hash(data: Data(bytes: UnsafeRawPointer(pointer), count: Int(size)))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func verify(token: String, device: String, key: String, text: String) -> Date? {
+        let parts = token.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4, parts[0] == "v2", parts[1] == "e" else { return nil }
+        guard let signature = decodeBase64URL(String(parts[3])),
+              let payload = decodeBase64URL(String(parts[2])) else { return nil }
+        guard let publicKeyData = Data(base64Encoded: publicKey),
+              let pub = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKeyData) else { return nil }
+        guard pub.isValidSignature(signature, for: Data("v2.e.\(parts[2])".utf8)) else { return nil }
+
+        struct Claims: Decodable {
+            let v: Int
+            let i: String
+            let d: String
+            let k: String
+            let e: Int
+            let t: String?
+        }
+        guard let claims = try? JSONDecoder().decode(Claims.self, from: payload) else { return nil }
+        guard claims.v == 2, claims.i == appId else { return nil }
+        let expiry = Date(timeIntervalSince1970: TimeInterval(claims.e))
+        guard expiry.timeIntervalSinceNow > 20 else { return nil }
+        guard claims.d == String(sha256Hex(device.lowercased()).prefix(16)) else { return nil }
+        guard claims.k == String(sha256Hex(key.uppercased()).prefix(16)) else { return nil }
+        guard text.count == 64, claims.t == text else { return nil }
+        return expiry
+    }
+
+    private static func sha256Hex(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func decodeBase64URL(_ value: String) -> Data? {
+        var text = value.replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while text.count % 4 != 0 { text.append("=") }
+        return Data(base64Encoded: text)
+    }
+}
+

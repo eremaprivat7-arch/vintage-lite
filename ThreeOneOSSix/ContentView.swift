@@ -1,36 +1,14 @@
 import SwiftUI
 import UIKit
 
-private enum VintageTab: CaseIterable, Identifiable {
-    case home
-    case patches
-    case account
-
-    var id: Self { self }
-
-    func title(in language: AppLanguage) -> String {
-        switch self {
-        case .home: return language.text("tab.home")
-        case .patches: return language.text("tab.patches")
-        case .account: return "Аккаунт"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .home: return "house.fill"
-        case .patches: return "shippingbox.fill"
-        case .account: return "person.crop.circle.fill"
-        }
-    }
-}
+private typealias VintageTab = VintageDestination
 
 struct ContentView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
-    @State private var selection: VintageTab = .patches
+    @State private var selection: VintageTab = .home
 
     var body: some View {
         Group {
@@ -43,24 +21,31 @@ struct ContentView: View {
         .tint(AppTheme.accent)
         .imageScale(.small)
         .onChange(of: draftCoordinator.request?.id) { requestID in
-            if requestID != nil { selection = .patches }
+            if requestID != nil { selection = .aim }
         }
         .onChange(of: draftCoordinator.importRequest?.id) { requestID in
-            if requestID != nil { selection = .patches }
+            if requestID != nil { selection = .aim }
         }
         .patchStorePresentation(store)
     }
 
     private var compactLayout: some View {
-        TabView(selection: $selection) {
-            ForEach(VintageTab.allCases) { tab in
-                tabContent(tab)
-                    .tabItem {
-                        CompactTabLabel(title: tab.title(in: language), systemImage: tab.systemImage)
-                    }
-                    .tag(tab)
+        VStack(spacing: 0) {
+            TabView(selection: $selection) {
+                ForEach(VintageTab.allCases) { tab in
+                    tabContent(tab)
+                        .toolbar(.hidden, for: .tabBar)
+                        .tag(tab)
+                }
             }
+            .toolbar(.hidden, for: .tabBar)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            VintageTabBar(selection: $selection)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .background(VintageTheme.background)
+
     }
 
     private var regularLayout: some View {
@@ -70,7 +55,7 @@ struct ContentView: View {
                     Button {
                         withAnimation(.easeInOut(duration: 0.18)) { selection = tab }
                     } label: {
-                        Label(tab.title(in: language), systemImage: tab.systemImage)
+                        Label(tab.rawValue, systemImage: tab.symbol)
                             .fontWeight(tab == selection ? .semibold : .regular)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -93,11 +78,15 @@ struct ContentView: View {
     private func tabContent(_ tab: VintageTab) -> some View {
         switch tab {
         case .home:
-            DashboardView()
-        case .patches:
-            NavigationStack { PrivateContentView() }
-        case .account:
-            LicenseAccountView()
+            VintageHomeView()
+        case .aim:
+            NavigationStack { PrivateContentView(scope: .aim) }
+        case .skin:
+            NavigationStack { PrivateContentView(scope: .skin) }
+        case .misc:
+            NavigationStack { PrivateContentView(scope: .misc) }
+        case .more:
+            VintageMoreView()
         }
     }
 }

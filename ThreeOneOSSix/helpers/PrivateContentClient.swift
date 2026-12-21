@@ -24,6 +24,7 @@ struct PrivateContentError: LocalizedError {
         case "device_key_changed": return "Защитный ключ устройства изменился. Напиши @osinxff для проверки привязки."
         case "secure_enclave": return "Не удалось открыть защитный ключ этого iPhone. Разблокируй устройство и повтори."
         case "license_denied", "unauthorized", "session_expired": return "Нет доступа к файлам. Обнови проверку лицензии."
+        case "tampered": return "Сборка приложения изменена — доступ к файлам закрыт."
         case "maintenance", "update_required": return "Сейчас патч или требуется новая версия приложения."
         case "rate_limited": return "Слишком много запросов. Повтори через минуту."
         case "integrity", "stale": return "Файл обновился или проверка целостности не пройдена. Обнови список."
@@ -182,6 +183,7 @@ actor PrivateContentClient {
         let (signing, agreement) = try keys()
         let body = ["key": credentials.key, "device": credentials.device,
                     "app_version": VintageRelease.version, "app_build": VintageRelease.build,
+                    "text": AccessSeal.textDigest(),
                     "signing": signing.publicKey.x963Representation.base64EncodedString(),
                     "agreement": agreement.publicKey.x963Representation.base64EncodedString()]
         struct Reply: Decodable { let token: String; let expires: Int; let server_time: Int }

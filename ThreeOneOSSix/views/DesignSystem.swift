@@ -1,9 +1,9 @@
 import SwiftUI
 
 enum AppTheme {
-    static let accent = Color.primary
-    static let pageBackground = Color(uiColor: .systemBackground)
-    static let consoleBackground = Color(uiColor: .secondarySystemBackground)
+    static let accent = VintageTheme.accent
+    static let pageBackground = VintageTheme.background
+    static let consoleBackground = VintageTheme.card
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
