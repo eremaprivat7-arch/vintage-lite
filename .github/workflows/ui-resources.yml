@@ -1,0 +1,31 @@
+name: VintageLite UI resources
+on:
+  push:
+    branches: ['release/3.0.2']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publish and roll back local fixtures
+        run: |
+          node --check vintage-files/public/admin.js
+          FIXTURE_DIR="$RUNNER_TEMP/fixture" node vintage-files/test.mjs
+      - name: Check release identity and licensing
+        run: |
+          python3 Tests/check_winter_ui.py
+          python3 Tests/check_resource_version.py
+      - name: SwiftUI compilation and storage tests
+        run: |
+          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -typecheck ThreeOneOSSix/ResourceSync.swift
+          xcrun swiftc -swift-version 5 ThreeOneOSSix/ResourceSync.swift Tests/ResourceSyncTest.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check" "$RUNNER_TEMP/fixture"

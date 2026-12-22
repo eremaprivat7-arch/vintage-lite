@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"dev":"wrangler dev --local --ip 127.0.0.1 --port 8787","migrate":"wrangler d1 migrations apply vintage-files --local"},"devDependencies":{"wrangler":"4.162.0"}}

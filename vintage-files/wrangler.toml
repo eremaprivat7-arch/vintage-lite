@@ -1,0 +1,24 @@
+name = "vintage-files"
+main = "worker.mjs"
+compatibility_date = "2026-12-21"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vintage-files"
+database_id = "e9053453-8101-44ed-9ff7-bf4329361ab5"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "vintage-files-private"
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true

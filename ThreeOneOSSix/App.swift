@@ -6,6 +6,7 @@ import Foundation
 @main
 struct ThreeOneOSSixApp: App {
     @StateObject private var license = LicenseSession()
+    @StateObject private var resources = ResourceUpdater()
     @State private var initialAccessCheck = true
     @StateObject private var appState = AppState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
@@ -31,11 +32,8 @@ struct ThreeOneOSSixApp: App {
             VintageSplashView()
         } else if license.unlocked {
             ContentView()
-                .overlay(alignment: .top) {
-                    ServerConnectionTest()
-                        .padding(.top, 10)
-                        .allowsHitTesting(false)
-                }
+                .id(resources.revision)
+                .overlay { ResourceUpdateView(updater: resources) }
                 .preferredColorScheme(.dark)
                 .tint(VintageTheme.accent)
                 .environmentObject(license)
@@ -321,11 +319,11 @@ enum VintageRelease {
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
-            ?? "3.0.0"
+            ?? "3.0.2"
     }
 
     static var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "38"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "40"
     }
 }
 
@@ -620,36 +618,5 @@ enum AccessSeal {
             .replacingOccurrences(of: "_", with: "/")
         while text.count % 4 != 0 { text.append("=") }
         return Data(base64Encoded: text)
-    }
-}
-
-struct ServerConnectionTest: View {
-    @State private var status = "Подключение..."
-
-    struct Manifest: Decodable {
-        let status: String
-        let version: String
-    }
-
-    var body: some View {
-        Text(status)
-            .font(.caption)
-            .foregroundColor(.white)
-            .padding(10)
-            .background(Color.black.opacity(0.8))
-            .cornerRadius(12)
-            .task {
-                do {
-                    let url = URL(string: "https://vintage-files.vintage-lite-keys.workers.dev/api/app/manifest")!
-                    let (data, _) = try await URLSession.shared.data(from: url)
-                    let json = try JSONDecoder().decode(Manifest.self, from: data)
-
-                    status = json.status == "ok"
-                        ? "Сервер подключён • \(json.version)"
-                        : "Ошибка сервера"
-                } catch {
-                    status = "Ошибка подключения"
-                }
-            }
     }
 }

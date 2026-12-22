@@ -13,7 +13,7 @@ struct SettingsView: View {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        Image("VintageLogo")
+                        ResourceCache.image("logo", fallback: "VintageLogo")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 48, height: 48)

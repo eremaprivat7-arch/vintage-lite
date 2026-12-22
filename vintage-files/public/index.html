@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VintageLite · Файлы</title><link rel="stylesheet" href="/style.css"><script defer src="/admin.js"></script></head>
+<body><header><div class="wrap"><strong><i>V</i> VintageLite</strong><span class="sub">Ресурсы приложения</span><button id="logout" hidden>Выйти</button></div></header>
+<form id="login"><small>VINTAGELITE / ADMIN</small><h1>Вход в панель</h1><label>Пароль администратора<input type="password" id="password" autocomplete="current-password" required></label><button class="primary">Войти →</button></form>
+<main class="wrap" hidden id="app">
+<nav><button id="current">Ресурсы</button><button id="draft">Черновик</button><button id="history">История</button></nav>
+<section class="row"><div><small id="status"></small><h1 id="title"></h1></div><div class="row" id="actions"></div></section>
+<div id="editor" hidden><label>Номер версии<input id="version" maxlength="64" placeholder="1.0.0"></label><label>Описание изменений<textarea id="notes" rows="2" maxlength="2000" placeholder="Что изменилось?"></textarea></label><span id="saved"></span></div>
+<p id="description"></p><div id="changes"></div><div id="timeline"></div>
+<section id="archive"><details><summary>Встроенные ресурсы и правила замены</summary><p>Укажите в ui.json поля title и subtitle для главного баннера. Поля banner, logo, tap, success и restored задают имена загруженных изображений и звуков. Переводы загружайте в en.strings.json, vi.strings.json или zh-Hans.strings.json. Удаление замены вернёт встроенный файл. Перед публикацией удалите из ui.json ссылки на удалённые файлы.</p><div id="builtins"></div></details><p id="scope"></p><div class="row tools"><input type="search" id="search" placeholder="Поиск по названию"><span id="total"></span><div id="buttons" class="row"><button id="remove" class="danger">Удалить</button><button id="replace">Заменить</button><button id="add" class="primary">＋ Добавить файлы</button></div></div>
+<input type="file" accept=".json,.png,.jpg,.jpeg,.m4a,.mp3,.wav" multiple hidden id="picker"><div id="drop" hidden>↑　Перетащите файлы сюда <span>JSON, PNG, JPG, M4A, MP3, WAV · до 32 МБ каждый</span></div>
+<div class="table"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Выбрать видимые"></th><th>Название</th><th>Тип</th><th>Размер</th><th>Изменён</th><th></th></tr></thead><tbody id="rows"></tbody></table><p id="empty"></p></div></section></main>
+<div id="toast" role="status" hidden></div></body></html>
+

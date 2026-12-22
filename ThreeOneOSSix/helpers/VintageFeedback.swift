@@ -33,7 +33,9 @@ final class VintageSoundManager {
         }
         let name: String
         switch cue { case .tap: name = "button-tap"; case .success: name = "patch-on"; case .restored: name = "patch-off" }
-        guard let url = Bundle.main.url(forResource: name, withExtension: "m4a", subdirectory: "Sounds"),
+        let field = cue == .tap ? "tap" : (cue == .success ? "success" : "restored")
+        let replacement = ResourceCache.shared.value.file(field, defaults: ["m4a","mp3","wav"].map { name+"."+$0 })
+        guard let url = replacement ?? Bundle.main.url(forResource: name, withExtension: "m4a", subdirectory: "Sounds"),
               let audio = try? AVAudioPlayer(contentsOf: url) else { return false }
         do { try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers]) }
         catch { return false }

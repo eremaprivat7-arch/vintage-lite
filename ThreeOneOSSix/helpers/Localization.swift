@@ -19,18 +19,18 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 
     func text(_ key: String) -> String {
-        localizedBundle.localizedString(forKey: key, value: key, table: nil)
+        ResourceCache.shared.value.translations[rawValue]?[key] ?? localizedBundle.localizedString(forKey: key, value: key, table: nil)
     }
 
     func text(_ key: String, _ arguments: CVarArg...) -> String {
-        String(format: text(key), locale: locale, arguments: arguments)
+        String(format: localizedBundle.localizedString(forKey: key, value: key, table: nil), locale: locale, arguments: arguments)
     }
 
     /// True when the current bundle defines `key`. text() falls back to the
     /// key itself, so absence is detected by comparing against it (a real
     /// translation equal to the key is not a case that occurs).
     func hasText(_ key: String) -> Bool {
-        localizedBundle.localizedString(forKey: key, value: "", table: nil) != ""
+        ResourceCache.shared.value.translations[rawValue]?[key] != nil || localizedBundle.localizedString(forKey: key, value: "", table: nil) != ""
     }
 
     /// Resolve a LocalizedError whose errorDescription carries a localization

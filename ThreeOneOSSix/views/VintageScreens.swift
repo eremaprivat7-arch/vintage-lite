@@ -33,13 +33,13 @@ struct VintageBanner: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             GeometryReader { proxy in
-                Image("VintageAnime").resizable().scaledToFill()
+                ResourceCache.image("banner", fallback: "VintageAnime").resizable().scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height).clipped()
             }
             LinearGradient(colors: [VintageTheme.accent.opacity(0.08), .black.opacity(0.85)], startPoint: .topTrailing, endPoint: .bottomLeading)
             VStack(alignment: .leading, spacing: 7) {
-                Text(subtitle).font(.caption2.weight(.bold)).tracking(3).foregroundStyle(.white.opacity(0.7))
-                Text(title).font(.system(.largeTitle, design: .rounded).weight(.bold)).italic()
+                Text(title == "VintageLite" ? (ResourceCache.shared.value.config["subtitle"] ?? subtitle) : subtitle).font(.caption2.weight(.bold)).tracking(3).foregroundStyle(.white.opacity(0.7))
+                Text(title == "VintageLite" ? (ResourceCache.shared.value.config["title"] ?? title) : title).font(.system(.largeTitle, design: .rounded).weight(.bold)).italic()
             }.padding(22)
         }.frame(height: 176).clipShape(RoundedRectangle(cornerRadius: 24))
             .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.16)))
