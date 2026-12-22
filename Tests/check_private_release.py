@@ -10,19 +10,19 @@ APP = ROOT / "ThreeOneOSSix"
 RESOURCES = ROOT / "ThreeOneOSFive/Patches"
 
 info = plistlib.loads((APP / "Info.plist").read_bytes())
-project = (ROOT / "ThreeOneOSSix.xcodeproj/project.pbxproj").read_text()
+project = (ROOT / "ThreeOneOSSix.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
 assert info["CFBundleIdentifier"] == "com.apple.mobile.MobileHouseArrest"
 assert info["CFBundleDisplayName"] == "VintageLite"
 assert info["LicenseServerURL"] == "https://vintage-lite-license.vintage-lite-keys.workers.dev"
 assert info["RemotePatchCatalogEnabled"] is False
-assert info["CFBundleShortVersionString"] == "3.0.0"
-assert info["CFBundleVersion"] == "38"
+assert info["CFBundleShortVersionString"] == "3.0.1"
+assert info["CFBundleVersion"] == "39"
 assert info["UIFileSharingEnabled"] is False
 assert info["LSSupportsOpeningDocumentsInPlace"] is False
 assert 'path = "../ThreeOneOSFive/Patches"' in project
 assert "F37A0001 /* Patches in Resources */" in project
-assert "MARKETING_VERSION = 3.0.0;" in project
-assert "CURRENT_PROJECT_VERSION = 38;" in project
+assert "MARKETING_VERSION = 3.0.1;" in project
+assert "CURRENT_PROJECT_VERSION = 39;" in project
 assert project.count("INFOPLIST_KEY_CFBundleDisplayName = VintageLite;") == 2
 entitlements = plistlib.loads((APP / "ThreeOneOSSix.entitlements").read_bytes())
 assert entitlements["com.apple.security.application-groups"]
@@ -45,7 +45,7 @@ for file in files:
     identities.add(envelope["packageID"])
     source_hashes[file.relative_to(RESOURCES)] = sha256(data).digest()
 
-source = (APP / "App.swift").read_text()
+source = (APP / "App.swift").read_text(encoding="utf-8")
 for field in (
     'kSecAttrService as String: "VintageLite.activation"',
     'kSecAttrAccount as String: "license"',
@@ -53,17 +53,17 @@ for field in (
     ".environmentObject(patchStore)", "SandboxAccess.prepare()",
 ):
     assert field in source, field
-library = (APP / "helpers/PatchProjectLibrary.swift").read_text()
+library = (APP / "helpers/PatchProjectLibrary.swift").read_text(encoding="utf-8")
 assert 'resources.appendingPathComponent("Patches", isDirectory: true)' in library
 assert 'collect(root, bundled: false)' in library
 assert 'password: PatchPackageCodec.bundledPassword(for: summary.packageID)' in library
-screen = (APP / "views/PatchProjectsView.swift").read_text()
+screen = (APP / "views/PatchProjectsView.swift").read_text(encoding="utf-8")
 assert "struct PatchProjectDetailView" in screen
 assert "guard await license.checkForApply()" in screen
 assert "DevicePatchService.apply(project: project," in screen
 assert "DevicePatchService.restore" in screen
 assert (APP / "Assets.xcassets/VintageSky.imageset/sky.jpg").is_file()
-schema = (ROOT / "license-server/private-content/schema.sql").read_text().lower()
+schema = (ROOT / "license-server/private-content/schema.sql").read_text(encoding="utf-8").lower()
 assert not any(word in schema for word in ("drop ", "truncate ", "delete from licenses", "update licenses"))
 print(f"PASS complete target, licensing identity, Apply/Restore entry points and {len(files)} bundled packages")
 print(f"Current package folders: {dict(Counter(file.parent.name for file in files))}")
