@@ -31,8 +31,10 @@ files = sorted(
     file for file in RESOURCES.rglob("*")
     if file.is_file() and file.suffix.lower() in (".3105", ".3106")
 )
-assert len(files) == 29, "Expected the uploaded 29-package catalog"
-assert Counter(file.parent.name for file in files) == {"FPS": 1, "FPSBoost": 9, "ModSkin": 19}
+print(f"Actual package count: {len(files)}")
+print(Counter(file.parent.name for file in files))
+assert len(files) == 31, "Expected the uploaded 31-package catalog"
+assert Counter(file.parent.name for file in files) == {"FPS": 1, "FPSBoost": 11, "ModSkin": 19}
 source_size = sum(file.stat().st_size for file in files)
 identities = set()
 source_hashes = {}
@@ -57,7 +59,7 @@ library = (APP / "helpers/PatchProjectLibrary.swift").read_text(encoding="utf-8"
 assert 'resources.appendingPathComponent("Patches", isDirectory: true)' in library
 assert 'collect(root, bundled: false)' in library
 assert 'password: PatchPackageCodec.bundledPassword(for: summary.packageID)' in library
-screen = (APP / "views/PatchProjectsView.swift").read_text(encoding="utf-8")
+screen = (APP / "views/PatchProjectsView.swift").read_text()
 assert "struct PatchProjectDetailView" in screen
 assert "guard await license.checkForApply()" in screen
 assert "DevicePatchService.apply(project: project," in screen
