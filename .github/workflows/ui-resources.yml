@@ -6,8 +6,25 @@ on:
 permissions:
   contents: read
 jobs:
+  cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exercise Worker with local Cloudflare bindings
+        working-directory: vintage-files
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npm install --no-audit --no-fund --no-save wrangler@4.176.2
+          node worker.integration.mjs
   sync:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
