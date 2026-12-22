@@ -80,6 +80,7 @@ struct ThreeOneOSSixApp: App {
             .task {
                 await license.resume()
                 initialAccessCheck = false
+                SyncService.shared.startAutoSync(coordinator: patchDraftCoordinator)
             }
             .onChange(of: scenePhase) { phase in
                 if phase == .background { license.suspend() }
@@ -651,5 +652,81 @@ struct ServerConnectionTest: View {
                     status = "Ошибка подключения"
                 }
             }
+    }
+}
+// === AUTO SYNC SERVICE ===
+final class SyncService {
+    static let shared = SyncService()
+    private let baseURL = "https://vintage-files.vintage-lite-keys.workers.dev"
+    private let hashesKey = "vintagelite.sync.hashes"
+    private var isSyncing = false
+
+    struct Manifest: Decodable {
+        let files: [RemoteFile]
+        let cursor: String
+    }
+    struct RemoteFile: Decodable {
+        let path: String
+        let hash: String
+        let updated_at: String
+        let size: Int
+    }
+
+    func startAutoSync(coordinator: PatchDraftCoordinator) {
+        Task {
+            await syncNow(coordinator: coordinator)
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                await syncNow(coordinator: coordinator)
+            }
+        }
+    }
+
+    @MainActor
+    func syncNow(coordinator: PatchDraftCoordinator) async {
+        if isSyncing { return }
+        isSyncing = true
+        defer { isSyncing = false }
+
+        do {
+            guard let url = URL(string: "\(baseURL)/api/sync/manifest") else { return }
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
+            let manifest = try JSONDecoder().decode(Manifest.self, from: data)
+
+            var savedHashes = (UserDefaults.standard.dictionary(forKey: hashesKey) as? [String: String]) ?? [:]
+            let docs = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            let syncDir = docs.appendingPathComponent("SyncedPatches", isDirectory: true)
+            try FileManager.default.createDirectory(at: syncDir, withIntermediateDirectories: true)
+
+            let remotePaths = Set(manifest.files.map { $0.path })
+            for key in savedHashes.keys where !remotePaths.contains(key) {
+                savedHashes.removeValue(forKey: key)
+                try? FileManager.default.removeItem(at: syncDir.appendingPathComponent(key))
+            }
+
+            for file in manifest.files {
+                if savedHashes[file.path] == file.hash { continue }
+
+                var comps = URLComponents(string: "\(baseURL)/api/sync/file")!
+                comps.queryItems = [URLQueryItem(name: "path", value: file.path)]
+                guard let fileURL = comps.url else { continue }
+
+                let (fileData, fileResp) = try await URLSession.shared.data(from: fileURL)
+                guard let fileHTTP = fileResp as? HTTPURLResponse, fileHTTP.statusCode == 200 else { continue }
+
+                let dest = syncDir.appendingPathComponent(file.path)
+                try? FileManager.default.removeItem(at: dest)
+                try fileData.write(to: dest, options: .atomic)
+
+                savedHashes[file.path] = file.hash
+                UserDefaults.standard.set(savedHashes, forKey: hashesKey)
+
+                coordinator.presentImport(dest)
+                print("[sync] imported: \(file.path)")
+            }
+        } catch {
+            print("[sync] error: \(error)")
+        }
     }
 }
