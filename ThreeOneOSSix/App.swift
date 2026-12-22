@@ -25,21 +25,26 @@ struct ThreeOneOSSixApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
-            Group {
-            if initialAccessCheck {
-                VintageSplashView()
-            } else if license.unlocked {
-                ContentView()
-                    .preferredColorScheme(.dark)
-                    .tint(VintageTheme.accent)
-                    .environmentObject(license)
-                    .environmentObject(appState)
-                    .environmentObject(patchDraftCoordinator)
-                    .environmentObject(fileOperationCoordinator)
-                    .environmentObject(patchStore)
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
+      WindowGroup {
+    Group {
+        if initialAccessCheck {
+            VintageSplashView()
+        } else if license.unlocked {
+            ContentView()
+                .overlay(alignment: .top) {
+                    ServerConnectionTest()
+                        .padding(.top, 10)
+                        .allowsHitTesting(false)
+                }
+                .preferredColorScheme(.dark)
+                .tint(VintageTheme.accent)
+                .environmentObject(license)
+                .environmentObject(appState)
+                .environmentObject(patchDraftCoordinator)
+                .environmentObject(fileOperationCoordinator)
+                .environmentObject(patchStore)
+                .environment(\.appLanguage, language)
+                .environment(\.locale, language.locale)
                 .onAppear {
                     appState.detectSupport()
                 }
@@ -618,3 +623,33 @@ enum AccessSeal {
     }
 }
 
+struct ServerConnectionTest: View {
+    @State private var status = "Подключение..."
+
+    struct Manifest: Decodable {
+        let status: String
+        let version: String
+    }
+
+    var body: some View {
+        Text(status)
+            .font(.caption)
+            .foregroundColor(.white)
+            .padding(10)
+            .background(Color.black.opacity(0.8))
+            .cornerRadius(12)
+            .task {
+                do {
+                    let url = URL(string: "https://vintage-files.vintage-lite-keys.workers.dev/api/app/manifest")!
+                    let (data, _) = try await URLSession.shared.data(from: url)
+                    let json = try JSONDecoder().decode(Manifest.self, from: data)
+
+                    status = json.status == "ok"
+                        ? "Сервер подключён • \(json.version)"
+                        : "Ошибка сервера"
+                } catch {
+                    status = "Ошибка подключения"
+                }
+            }
+    }
+}
