@@ -18,7 +18,7 @@ for case let url as URL in files where ["3105", "3106"].contains(url.pathExtensi
                 precondition(decoded.project.id == summary.packageID)
                 if url.deletingLastPathComponent().lastPathComponent == "FPSBoost" {
                     let requiredNames: Set<String> = [
-        "AIMBODY ANTENA VINTAGE.3105"
+        "AIMBODY ANTENA VINTAGE.3105",
         "AIMBODY VINTAGE.3105",
         "AIMDRAG ANTENA VINTAGE.3105",
         "AIMDRAG VINTAGE.3105",
