@@ -20,5 +20,5 @@ if ($LASTEXITCODE) {throw 'Unable to install resource signing key'}
 npx.cmd --yes wrangler@4.176.2 deploy --keep-vars
 if ($LASTEXITCODE) {throw 'Deployment failed'}
 $r=Invoke-WebRequest 'https://vintage-files.vintage-lite-keys.workers.dev/api/app/manifest' -UseBasicParsing
-if ($r.StatusCode -ne 204 -and !($r.Content | ConvertFrom-Json).signature) {throw 'Manifest not ready'}
+if ($r.StatusCode -ne 204 -and !(($r.Content | ConvertFrom-Json).signature)) {throw 'Manifest not ready'}
 Write-Output "Manifest endpoint OK ($($r.StatusCode))"

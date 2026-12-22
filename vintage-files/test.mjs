@@ -1,7 +1,7 @@
 import {adapter} from './local.mjs'
 import worker from './worker.mjs'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
+import {mkdtempSync,rmSync,writeFileSync,mkdirSync,readFileSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createHash,randomUUID,generateKeyPairSync,verify} from 'node:crypto'
@@ -83,6 +83,46 @@ try {
  await call('remove',{names:c.assets.map(f=>f.name),confirm:true})
  await call('publish',{version:'defaults',notes:''})
  assert.deepEqual((await manifest()).assets,[])
+ const app = process.env.RESOURCE_APP || '../ThreeOneOSSix'
+ if (existsSync(join(app,'Sounds/button-tap.m4a'))) {
+  await call('new',{})
+  const png=readFileSync(join(app,'Assets.xcassets/VintageAnime.imageset/VintageAnime.png'))
+  const jpg=readFileSync(join(app,'Assets.xcassets/VintageLogo.imageset/VintageLogo.jpg'))
+  const m4a=readFileSync(join(app,'Sounds/button-tap.m4a'))
+  await upload('winter.png',png)
+  await upload('brand.jpg',jpg)
+  await upload('touch.m4a',m4a)
+  await upload('ui.json',JSON.stringify({banner:'winter.png',logo:'brand.jpg',tap:'touch.m4a'}))
+  const media={version:'media',notes:'Test bundled assets'}
+  const head=env.FILES.head
+  env.FILES.head=async()=>null
+  await call('publish',media,409)
+  assert.deepEqual((await manifest()).assets,[])
+  env.FILES.head=head
+  await call('publish',media)
+  const live=await manifest()
+  assert.deepEqual(live.assets.map(x=>x.kind),['image','image','sound','json'])
+  for (const a of live.assets) {
+   const response=await get('file/'+a.sha)
+   const bytes=Buffer.from(await response.arrayBuffer())
+   assert.equal(bytes.length,a.size)
+   assert.equal(createHash('sha256').update(bytes).digest('hex'),a.sha)
+  }
+  console.log('PASS packaged PNG, JPEG, M4A, UI config, R2 outage, download verification')
+ } else if(process.env.CI) throw Error('Missing bundled resource fixtures')
+ const legacy = [{name:'old.json',size:2,sha:hash}]
+ const previous=await call('state')
+ env.DB.prepare('UPDATE panel SET rev=rev+1,publish=? WHERE id=1').bind(JSON.stringify({version:'old',files:legacy,created:Date.now()})).run()
+ assert.equal((await get('manifest')).status,204)
+ const old=await call('state')
+ assert(old.rev>previous.rev)
+ assert.deepEqual(old.live.files,legacy)
+ await call('new',{})
+ await upload('new.json','{}')
+ await call('publish',{version:'after-upgrade',notes:''})
+ assert.deepEqual((await manifest()).assets.map(f=>f.name),['new.json'])
+ assert.equal((await get('file/'+hash)).status,404)
+ console.log('PASS legacy archive stays private')
  await call('logout',{})
  await call('state',null,401)
  console.log('PASS auth, conflicts, invalid files, draft isolation, SHA-256, Ed25519, replace, delete, publish, restore, defaults')

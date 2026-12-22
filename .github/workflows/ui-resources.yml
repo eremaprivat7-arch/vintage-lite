@@ -26,6 +26,7 @@ jobs:
           python3 Tests/check_resource_version.py
       - name: SwiftUI compilation and storage tests
         run: |
-          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -typecheck ThreeOneOSSix/ResourceSync.swift
+          xcrun swiftc -frontend -parse ThreeOneOSSix/{App,ResourceSync,helpers/Localization,helpers/VintageFeedback,views/SettingsView,views/VintageScreens}.swift
+          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -emit-library -o "$RUNNER_TEMP/VintageResources.dylib" ThreeOneOSSix/ResourceSync.swift
           xcrun swiftc -swift-version 5 ThreeOneOSSix/ResourceSync.swift Tests/ResourceSyncTest.swift -o "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check" "$RUNNER_TEMP/fixture"
